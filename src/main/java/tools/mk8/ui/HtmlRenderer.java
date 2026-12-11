@@ -63,10 +63,9 @@ public class HtmlRenderer {
                 <section class="hero">
                   <img class="hero-mascot" src="/img/kiwi-hero.jpg" alt="Kiwi mascot" width="96" height="96">
                   <div class="hero-pill">
-                    <span aria-hidden="true">⚡</span>
                     <span>%s</span>
                   </div>
-                  <h1>%s</h1>
+                  <h1>MK8 MicroKernel &amp; Kiwi</h1>
                   <p class="lead">%s</p>
                   <div class="actions-row">
                     <a id="hero-install-cta" class="btn btn-primary" href="#install"
@@ -78,13 +77,6 @@ public class HtmlRenderer {
                     <span id="hero-os-hint" data-win-hint="%s" data-unix-hint="%s">%s</span>
                     &middot; <a href="#install">%s</a>
                   </p>
-                  <div class="hero-trust">
-                    <span>%s</span>
-                    <span>·</span>
-                    <span>%s</span>
-                    <span>·</span>
-                    <span>%s</span>
-                  </div>
                 </section>
 
                 <section id="install" class="install-box" aria-labelledby="install-heading">
@@ -121,6 +113,7 @@ public class HtmlRenderer {
 
                 <section aria-labelledby="arch-heading" style="margin-block-end: 2rem;">
                   <h2 id="arch-heading">%s</h2>
+                  <p class="lead" style="margin-block-end: 1rem;">%s</p>
                   <div class="arch-stack">
                     <div class="layer-card">
                       <h3>%s</h3>
@@ -142,47 +135,46 @@ public class HtmlRenderer {
                   %s
                 </section>
                 """.formatted(
-                t(lang, "Event-driven Java 21+ / JBang microkernel over UDS", "Microkernel Java 21+ / JBang orientado a eventos sobre UDS"),
-                t(lang, "The AI microkernel that<br>really runs locally.", "O microkernel de IA que<br>realmente roda local."),
+                t(lang, "Structural Java 21+ microkernel &amp; application ecosystem", "Camada estrutural de microkernel Java 21+ e ecossistema de aplicações"),
                 t(lang,
-                        "Your own multi-agent assistant (<strong>Kiwi</strong>) running on your machine as independent OS processes over <strong>Unix Domain Sockets (UDS)</strong> &mdash; no cloud lock-in, with owner approvals and a plugin marketplace.",
-                        "Seu próprio assistente multi-agente (<strong>Kiwi</strong>) rodando na sua máquina em processos isolados sobre <strong>Unix Domain Sockets (UDS)</strong> &mdash; com aprovação do dono e marketplace de plugins."),
+                        "<strong>MK8</strong> is a structural, event-driven Java microkernel over Unix Domain Sockets. <strong>Kiwi</strong> is a multi-agent application built on top of MK8, connecting OS-level tools and system services to remote LLM providers.",
+                        "O <strong>MK8</strong> é uma camada estrutural de microkernel orientado a eventos em Java sobre Unix Domain Sockets. O <strong>Kiwi</strong> é uma aplicação multi-agente construída sobre o MK8, conectando ferramentas locais e serviços de sistema a provedores remotos de LLM."),
                 t(lang, "Install Kiwi (Windows)", "Instalar Kiwi (Windows)"),
                 t(lang, "Install Kiwi (macOS / Linux)", "Instalar Kiwi (macOS / Linux)"),
                 t(lang, "Install Kiwi", "Instalar Kiwi"),
                 t(lang, "Explore plugins →", "Explorar plugins →"),
-                t(lang, "What is MK8?", "O que é o MK8?"),
+                t(lang, "Architecture", "Arquitetura"),
                 t(lang, "Windows 10/11 (JDK 21+ &amp; JBang)", "Windows 10/11 (JDK 21+ &amp; JBang)"),
                 t(lang, "macOS / Linux (JDK 21+ &amp; JBang)", "macOS / Linux (JDK 21+ &amp; JBang)"),
                 t(lang, "Windows, macOS &amp; Linux (JDK 21+ &amp; JBang)", "Windows, macOS &amp; Linux (JDK 21+ &amp; JBang)"),
                 t(lang, "Other downloads", "Outros downloads"),
-                t(lang, "✓ Binary UDS + JSON frames", "✓ Frames UDS binários + JSON"),
-                t(lang, "✓ 5-Interceptor pipeline", "✓ Cadeia de 5 Interceptors"),
-                t(lang, "✓ SHA-256 verified plugins", "✓ Plugins verificados com SHA-256"),
-                t(lang, "Install Kiwi in one command", "Instale o Kiwi em um comando"),
+                t(lang, "Install Kiwi", "Instalar o Kiwi"),
                 t(lang,
-                        "Installs JDK 21+ / JBang if missing, clones MK8, creates the global <code>kiwi</code> command, and launches the interactive onboarding wizard.",
-                        "Instala JDK 21+ / JBang se faltar, baixa o MK8, cria o comando global <code>kiwi</code> e inicia o assistente interativo de configuração."),
+                        "Installs JDK 21+ / JBang if missing, clones MK8, creates the global <code>kiwi</code> command, and starts the onboarding wizard.",
+                        "Instala JDK 21+ / JBang se faltar, baixa o MK8, cria o comando global <code>kiwi</code> e inicia o assistente de configuração."),
                 t(lang, "Installer options", "Opções de instalação"),
                 t(lang, "Download (.zip)", "Baixar (.zip)"),
                 t(lang, "Copy", "Copiar"), t(lang, "Copied!", "Copiado!"), t(lang, "Copy", "Copiar"),
                 t(lang, "Copy", "Copiar"), t(lang, "Copied!", "Copiado!"), t(lang, "Copy", "Copiar"),
-                t(lang, "Download the portable MK8 + Kiwi archive, extract it, and run <code>jbang projects/Kiwi/Start.java</code>.",
-                        "Baixe o arquivo portátil do MK8 + Kiwi, extraia e execute <code>jbang projects/Kiwi/Start.java</code>."),
+                t(lang, "Download the MK8 + Kiwi archive, extract it, and run <code>jbang projects/Kiwi/Start.java</code>.",
+                        "Baixe o arquivo do MK8 + Kiwi, extraia e execute <code>jbang projects/Kiwi/Start.java</code>."),
                 t(lang, "Download MK8 + Kiwi (.zip)", "Baixar MK8 + Kiwi (.zip)"),
-                t(lang, "How MK8 Works (3 Layers)", "Como o MK8 funciona (3 Camadas)"),
-                t(lang, "Layer 3 &mdash; Plugins &amp; Kiwi", "Camada 3 &mdash; Plugins &amp; Kiwi"),
+                t(lang, "Layered Architecture", "Arquitetura em Camadas"),
                 t(lang,
-                        "Isolated OS processes (<code>tools</code>, Markdown <code>agents</code> with no Java of their own, and <code>system</code> services). In <strong>Kiwi</strong>, agents and tools run on the bus with owner approvals, a secrets vault, and persistent workflows.",
-                        "Processos isolados do SO (<code>tools</code>, <code>agents</code> em Markdown sem Java próprio, e serviços <code>system</code>). No <strong>Kiwi</strong>, agentes e ferramentas operam sobre o barramento com aprovação do dono, vault de segredos e workflows persistentes."),
-                t(lang, "Layer 2 &mdash; Interceptor Chain", "Camada 2 &mdash; Cadeia de Interceptors"),
+                        "Dependencies point down only: MK8 provides the structural bus and interceptors; Kiwi is an application built above it.",
+                        "Dependências apontam apenas para baixo: o MK8 fornece o barramento estrutural e interceptors; o Kiwi é uma aplicação construída acima dele."),
+                t(lang, "Application Layer &mdash; Kiwi (<code>projects/Kiwi/</code>)", "Camada de Aplicação &mdash; Kiwi (<code>projects/Kiwi/</code>)"),
                 t(lang,
-                        "Bus intelligence pipeline: <code>IdempotencyInterceptor</code> (caching and call collapse), <code>CapabilityInterceptor</code> (catalog and auctions), <code>PluginInterceptor</code> (on-demand spawning), <code>BlackboardInterceptor</code>, and <code>LogInterceptor</code>.",
-                        "Pipeline de inteligência no barramento: <code>IdempotencyInterceptor</code> (cache e colapso de chamadas), <code>CapabilityInterceptor</code> (catálogo e leilão), <code>PluginInterceptor</code> (spawn sob demanda), <code>BlackboardInterceptor</code> e <code>LogInterceptor</code>."),
-                t(lang, "Layer 1 &mdash; Kernel (UDS Bus)", "Camada 1 &mdash; Kernel (Barramento UDS)"),
+                        "Multi-agent application built on MK8: agents, tools, system services (vault, workflows, Telegram, dashboard), and owner approval gates.",
+                        "Aplicação multi-agente construída sobre o MK8: agentes, ferramentas, serviços de sistema (vault, workflows, Telegram, dashboard) e aprovações do dono."),
+                t(lang, "Agent Runtime Layer (<code>agent/</code>)", "Camada de Runtime de Agentes (<code>agent/</code>)"),
                 t(lang,
-                        "Pure UDS server with routing tables (<code>exactRoutes</code>, <code>prefixRoutes</code>, <code>byPluginId</code>, <code>pendingRoutes</code>) and 4-byte length-prefixed UTF-8 JSON <code>KernelEvent</code> frames.",
-                        "Servidor UDS puro com tabelas de roteamento (<code>exactRoutes</code>, <code>prefixRoutes</code>, <code>byPluginId</code>, <code>pendingRoutes</code>) e frames binários com prefixo de 4 bytes + JSON <code>KernelEvent</code> UTF-8."),
+                        "Shared LLM runtime for Markdown-defined agents. Discovers available tools dynamically from the kernel capability catalog.",
+                        "Runtime compartilhado para agentes definidos em Markdown. Descobre ferramentas dinamicamente pelo catálogo de capabilities do kernel."),
+                t(lang, "Structural Layer &mdash; MK8 Kernel (<code>kernel/</code>)", "Camada Estrutural &mdash; Kernel MK8 (<code>kernel/</code>)"),
+                t(lang,
+                        "Event-driven Java microkernel: UDS bus with 4-byte length-prefixed JSON frames and interceptor chain (<code>Idempotency</code>, <code>Capability</code>, <code>Plugin</code>, <code>Blackboard</code>, <code>Log</code>).",
+                        "Microkernel Java orientado a eventos: barramento UDS com frames JSON prefixados por 4 bytes e cadeia de interceptors (<code>Idempotency</code>, <code>Capability</code>, <code>Plugin</code>, <code>Blackboard</code>, <code>Log</code>)."),
                 t(lang, "Recent Publications", "Publicações recentes"),
                 cards.toString()
         );
@@ -193,6 +185,82 @@ public class HtmlRenderer {
     public String renderDocs(SessionService.SessionUser user, Lang lang) {
         String body = lang == Lang.PT ? docsPt() : docsEn();
         return layout(t(lang, "Architecture & Docs — mk8.tools", "Arquitetura & Docs — mk8.tools"), "/docs", user, lang, body);
+    }
+
+    public record AboutProfile(
+            String login,
+            String name,
+            String bio,
+            String location,
+            String avatarUrl,
+            String profileUrl,
+            int publicRepos
+    ) {}
+
+    public String renderAbout(AboutProfile profile, SessionService.SessionUser user, Lang lang) {
+        String body = """
+                <article>
+                  <h1>%s</h1>
+                  <div class="card" style="margin-block-end: 1.5rem;">
+                    <div class="page-banner" style="margin-block-end: 0.75rem;">
+                      <img class="page-mascot" src="%s" alt="%s" width="80" height="80" style="border-radius: 999px;" loading="lazy">
+                      <div>
+                        <h2 style="margin-block-end: 0.2rem;">%s</h2>
+                        <p class="hint" style="margin: 0;">@%s &middot; %s &middot; %d %s</p>
+                      </div>
+                    </div>
+                    <p>%s</p>
+                    <p>%s</p>
+                    <div class="actions-row">
+                      <a class="btn btn-primary" href="%s" rel="noopener noreferrer">GitHub (@%s)</a>
+                      <a class="btn" href="https://github.com/gazolla/MK8" rel="noopener noreferrer">gazolla/MK8</a>
+                      <a class="btn" href="https://github.com/gazolla/mk8-tools" rel="noopener noreferrer">gazolla/mk8-tools</a>
+                    </div>
+                  </div>
+
+                  <h2>%s</h2>
+                  <div class="grid">
+                    <div class="card">
+                      <h3>MK8</h3>
+                      <p>%s</p>
+                    </div>
+                    <div class="card">
+                      <h3>Kiwi</h3>
+                      <p>%s</p>
+                    </div>
+                    <div class="card">
+                      <h3>mk8.tools</h3>
+                      <p>%s</p>
+                    </div>
+                  </div>
+                </article>
+                """.formatted(
+                t(lang, "About", "Sobre"),
+                esc(profile.avatarUrl()),
+                esc(profile.name()),
+                esc(profile.name()),
+                esc(profile.login()),
+                esc(profile.location() == null || profile.location().isBlank() ? "Brazil" : profile.location()),
+                profile.publicRepos(),
+                t(lang, "public repositories", "repositórios públicos"),
+                esc(profile.bio()),
+                t(lang,
+                        "Creator of the <strong>MK8</strong> microkernel, the <strong>Kiwi</strong> multi-agent application, and the <strong>mk8.tools</strong> plugin registry.",
+                        "Criador do microkernel <strong>MK8</strong>, da aplicação multi-agente <strong>Kiwi</strong> e do registry de plugins <strong>mk8.tools</strong>."),
+                esc(profile.profileUrl()),
+                esc(profile.login()),
+                t(lang, "Project Structure", "Estrutura dos Projetos"),
+                t(lang,
+                        "Structural event-driven microkernel layer in Java 21+ over Unix Domain Sockets, with an interceptor chain and plugin SDK.",
+                        "Camada estrutural de microkernel orientado a eventos em Java 21+ sobre Unix Domain Sockets, com cadeia de interceptors e SDK de plugins."),
+                t(lang,
+                        "Multi-agent application built on top of MK8, combining OS-level tools, persistent system services, and remote LLM providers.",
+                        "Aplicação multi-agente construída sobre o MK8, combinando ferramentas no sistema operacional, serviços persistentes e provedores remotos de LLM."),
+                t(lang,
+                        "Documentation portal and plugin registry where creators publish bundles and Kiwi instances discover and verify checksums.",
+                        "Portal de documentação e registry de plugins onde criadores publicam pacotes e instâncias Kiwi descobrem e verificam checksums.")
+        );
+        return layout(t(lang, "About — mk8.tools", "Sobre — mk8.tools"), "/about", user, lang, body);
     }
 
     public String renderCreate(SessionService.SessionUser user, Lang lang) {
@@ -604,6 +672,7 @@ Output: %s</code></pre>
                             <li><a href="/docs"%s>Docs</a></li>
                             <li><a href="/create"%s>%s</a></li>
                             <li><a href="/publish"%s>%s</a></li>
+                            <li><a href="/about"%s>%s</a></li>
                             %s
                           </ul>
                         </nav>
@@ -640,6 +709,7 @@ Output: %s</code></pre>
                 currentAttr(activePath, "/docs"),
                 currentAttr(activePath, "/create"), t(lang, "Create", "Criar"),
                 currentAttr(activePath, "/publish"), t(lang, "Publish", "Publicar"),
+                currentAttr(activePath, "/about"), t(lang, "About", "Sobre"),
                 authItem,
                 langSwitch,
                 t(lang, "Toggle light/dark theme", "Alternar tema claro/escuro"),

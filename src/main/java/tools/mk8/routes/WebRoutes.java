@@ -16,7 +16,14 @@ import tools.mk8.ui.HtmlRenderer.Lang;
 
 import java.io.IOException;
 import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Optional;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 /**
  * Server-rendered HTML pages for mk8.tools.
@@ -30,6 +37,10 @@ public class WebRoutes {
     private final AuthRoutes authRoutes;
     private final SessionService sessionService;
     private final HtmlRenderer renderer;
+    private final ObjectMapper mapper = new ObjectMapper();
+    private final HttpClient httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(4)).build();
+    private volatile HtmlRenderer.AboutProfile cachedProfile;
+    private volatile Instant profileCachedAt = Instant.EPOCH;
 
     public WebRoutes(
             AppConfig config,
@@ -49,6 +60,7 @@ public class WebRoutes {
         app.get("/", this::home);
         app.get("/docs", this::docs);
         app.get("/create", this::createPage);
+        app.get("/about", this::aboutPage);
         app.get("/plugins", this::catalog);
         app.get("/plugins/{id}", this::pluginDetail);
         app.get("/publish", this::publishPage);
@@ -201,6 +213,56 @@ public class WebRoutes {
     private void createPage(Context ctx) {
         SessionService.SessionUser user = authRoutes.currentUser(ctx).orElse(null);
         ctx.html(renderer.renderCreate(user, resolveLang(ctx)));
+    }
+
+    private void aboutPage(Context ctx) {
+        SessionService.SessionUser user = authRoutes.currentUser(ctx).orElse(null);
+        ctx.html(renderer.renderAbout(loadCreatorProfile(), user, resolveLang(ctx)));
+    }
+
+    private HtmlRenderer.AboutProfile loadCreatorProfile() {
+        Instant now = Instant.now();
+        if (cachedProfile != null && now.isBefore(profileCachedAt.plus(Duration.ofHours(6)))) {
+            return cachedProfile;
+        }
+        HtmlRenderer.AboutProfile fallback = new HtmlRenderer.AboutProfile(
+                "gazolla",
+                "Sebastiao Gazolla Jr",
+                "Enzo's father, passion for technology, Software Engineer, iOS, MacOS and Java Developer.",
+                "Brazil",
+                "https://avatars.githubusercontent.com/u/83936?v=4",
+                "https://github.com/gazolla",
+                82
+        );
+        try {
+            HttpRequest req = HttpRequest.newBuilder()
+                    .uri(URI.create("https://api.github.com/users/gazolla"))
+                    .header("Accept", "application/vnd.github+json")
+                    .header("User-Agent", "mk8-tools")
+                    .timeout(Duration.ofSeconds(4))
+                    .GET()
+                    .build();
+            HttpResponse<String> resp = httpClient.send(req, HttpResponse.BodyHandlers.ofString());
+            if (resp.statusCode() == 200) {
+                JsonNode n = mapper.readTree(resp.body());
+                cachedProfile = new HtmlRenderer.AboutProfile(
+                        n.path("login").asText(fallback.login()),
+                        n.path("name").asText(fallback.name()),
+                        n.path("bio").asText(fallback.bio()),
+                        n.path("location").asText(fallback.location()),
+                        n.path("avatar_url").asText(fallback.avatarUrl()),
+                        n.path("html_url").asText(fallback.profileUrl()),
+                        n.path("public_repos").asInt(fallback.publicRepos())
+                );
+                profileCachedAt = now;
+                return cachedProfile;
+            }
+        } catch (Exception ignored) {
+            // Fall back to baseline profile data if GitHub API is unreachable or rate-limited.
+        }
+        cachedProfile = fallback;
+        profileCachedAt = now;
+        return fallback;
     }
 
     private void catalog(Context ctx) {
