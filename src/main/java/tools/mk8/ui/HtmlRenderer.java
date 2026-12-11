@@ -442,8 +442,8 @@ Output: %s</code></pre>
                     errorBanner,
                     esc(csrfToken),
                     t(lang, "Plugin bundle (.zip)", "Pacote do plugin (.zip)"),
-                    t(lang, "Must include a valid plugin.json and readable source code without binaries or literal secrets.",
-                            "Deve conter plugin.json válido e código-fonte sem binários ou segredos."),
+                    t(lang, "Must include a valid plugin.json, an English README.md, and readable source code without binaries or literal secrets.",
+                            "Deve conter plugin.json válido, README.md em inglês e código-fonte sem binários ou segredos."),
                     t(lang, "Repository URL (optional)", "URL do repositório (opcional)"),
                     t(lang, "Changelog (optional)", "Changelog (opcional)"),
                     t(lang, "What's new in this release...", "Novidades desta versão..."),
@@ -741,6 +741,7 @@ Output: %s</code></pre>
 
                   <h3>Upload Security Rules (<code>mk8.tools</code>)</h3>
                   <ul>
+                    <li>Every bundle must include a non-empty <code>README.md</code> (in English), rendered on the plugin detail page.</li>
                     <li>Maximum bundle size of <strong>5 MB</strong> per <code>.zip</code> (protected against Zip Slip and Zip Bombs).</li>
                     <li>Hidden files, compiled binaries (<code>.class</code>, <code>.jar</code>, <code>.env</code>, <code>.key</code>, <code>.db</code>, <code>.sqlite</code>), and literal secrets are rejected.</li>
                     <li>Capabilities with <code>idempotent: true</code> and non-empty <code>secrets</code> must declare <code>cacheScope</code> (<code>"session"</code> or <code>"global"</code>).</li>
@@ -907,6 +908,7 @@ Output: %s</code></pre>
 
                   <h3>Critérios de Segurança no Upload (<code>mk8.tools</code>)</h3>
                   <ul>
+                    <li>Todo pacote deve incluir um <code>README.md</code> não vazio (em inglês), exibido na página do plugin.</li>
                     <li>Limite máximo de <strong>5 MB</strong> por pacote <code>.zip</code> (proteção contra Zip Slip e Zip Bomb).</li>
                     <li>Arquivos ocultos, binários/compilados (<code>.class</code>, <code>.jar</code>, <code>.env</code>, <code>.key</code>, <code>.db</code>, <code>.sqlite</code>) e segredos literais são rejeitados.</li>
                     <li>Capabilities com <code>idempotent: true</code> e <code>secrets</code> não vazio exigem <code>cacheScope</code> (<code>"session"</code> ou <code>"global"</code>).</li>

@@ -37,7 +37,8 @@ public class BundleValidatorTest {
     void normalizesSingleTopLevelDirectory() throws IOException {
         byte[] zip = zipOf(Map.of(
                 "weather-tool/plugin.json", validToolManifest("weather-tool", "1.1.0", false),
-                "weather-tool/WeatherTool.java", "public class WeatherTool {}"
+                "weather-tool/WeatherTool.java", "public class WeatherTool {}",
+                "weather-tool/README.md", "# Weather Tool"
         ));
 
         BundleValidator.ValidatedBundle result = validator.validate(zip);
@@ -67,11 +68,32 @@ public class BundleValidatorTest {
                 """;
         byte[] zip = zipOf(Map.of(
                 "plugin.json", manifest,
-                "persona.md", "# Reviewer"
+                "persona.md", "# Reviewer",
+                "README.md", "# Reviewer Agent"
         ));
 
         BundleValidator.ValidatedBundle result = validator.validate(zip);
         assertEquals("agent", result.type());
+    }
+
+    @Test
+    void rejectsMissingOrEmptyReadme() throws IOException {
+        byte[] missing = zipOf(Map.of(
+                "plugin.json", validToolManifest("weather-tool", "1.0.0", false),
+                "WeatherTool.java", "class WeatherTool {}"
+        ));
+        BundleValidator.ValidationException exMissing = assertThrows(
+                BundleValidator.ValidationException.class,
+                () -> validator.validate(missing)
+        );
+        assertTrue(exMissing.getMessage().contains("README.md"));
+
+        byte[] empty = zipOf(Map.of(
+                "plugin.json", validToolManifest("weather-tool", "1.0.0", false),
+                "WeatherTool.java", "class WeatherTool {}",
+                "README.md", "   \n"
+        ));
+        assertThrows(BundleValidator.ValidationException.class, () -> validator.validate(empty));
     }
 
     @Test
@@ -105,7 +127,8 @@ public class BundleValidatorTest {
     void rejectsIdempotentWithSecretsWithoutCacheScope() throws IOException {
         byte[] zip = zipOf(Map.of(
                 "plugin.json", validToolManifest("weather-tool", "1.0.0", true),
-                "WeatherTool.java", "class WeatherTool {}"
+                "WeatherTool.java", "class WeatherTool {}",
+                "README.md", "# Weather Tool"
         ));
         BundleValidator.ValidationException ex = assertThrows(
                 BundleValidator.ValidationException.class,

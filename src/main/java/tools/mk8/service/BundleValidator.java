@@ -82,6 +82,13 @@ public class BundleValidator {
             throw new ValidationException("Missing required plugin.json at bundle root.");
         }
 
+        boolean hasReadme = files.entrySet().stream()
+                .anyMatch(e -> "readme.md".equalsIgnoreCase(e.getKey())
+                        && !new String(e.getValue(), StandardCharsets.UTF_8).isBlank());
+        if (!hasReadme) {
+            throw new ValidationException("Missing or empty required README.md (English documentation for mk8.tools).");
+        }
+
         JsonNode manifest;
         try {
             manifest = mapper.readTree(manifestBytes);

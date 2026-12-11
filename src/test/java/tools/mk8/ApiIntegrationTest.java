@@ -111,7 +111,8 @@ class ApiIntegrationTest {
             // Different author trying to publish v1.0.1 of alice's plugin -> 403 Forbidden
             byte[] bundleV2 = BundleValidatorTest.zipOf(Map.of(
                     "plugin.json", BundleValidatorTest.validToolManifest("weather-tool", "1.0.1", false),
-                    "WeatherTool.java", "public class WeatherTool {}"
+                    "WeatherTool.java", "public class WeatherTool {}",
+                    "README.md", "# Weather Tool v1.0.1"
             ));
             try (var res = postBundle(client, bundleV2, bobCookie)) {
                 assertEquals(403, res.code());
