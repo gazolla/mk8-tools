@@ -55,7 +55,13 @@ class ApiIntegrationTest {
                 String html = res.body().string();
                 assertTrue(html.contains("<html lang=\"en\">"));
                 assertTrue(html.contains("Explore plugins"));
+                assertTrue(html.contains("MK8 MicroKernel"));
+            }
+            try (var res = client.get("/install")) {
+                assertEquals(200, res.code());
+                String html = res.body().string();
                 assertTrue(html.contains("install.ps1"));
+                assertTrue(html.contains("Onboard.java"));
             }
             try (var res = client.get("/?lang=pt")) {
                 assertEquals(200, res.code());

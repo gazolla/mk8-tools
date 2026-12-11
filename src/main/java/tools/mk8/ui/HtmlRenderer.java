@@ -68,47 +68,15 @@ public class HtmlRenderer {
                   <h1>MK8 MicroKernel &amp; Kiwi</h1>
                   <p class="lead">%s</p>
                   <div class="actions-row">
-                    <a id="hero-install-cta" class="btn btn-primary" href="#install"
+                    <a id="hero-install-cta" class="btn btn-primary" href="/install"
                        data-win-label="%s" data-unix-label="%s">%s</a>
                     <a class="btn btn-ghost" href="/plugins">%s</a>
                     <a class="btn btn-ghost" href="/docs">%s</a>
                   </div>
                   <p class="hero-meta">
                     <span id="hero-os-hint" data-win-hint="%s" data-unix-hint="%s">%s</span>
-                    &middot; <a href="#install">%s</a>
+                    &middot; <a href="/install">%s</a>
                   </p>
-                </section>
-
-                <section id="install" class="install-box" aria-labelledby="install-heading">
-                  <h2 id="install-heading">%s</h2>
-                  <p class="lead">%s</p>
-                  <div class="tab-list" role="tablist" aria-label="%s">
-                    <button id="tab-win" class="tab-btn" type="button" role="tab" aria-selected="true" aria-controls="panel-win" data-os="windows">Windows (PowerShell)</button>
-                    <button id="tab-unix" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-unix" data-os="unix">macOS / Linux (Bash)</button>
-                    <button id="tab-zip" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-zip" data-os="zip">%s</button>
-                  </div>
-
-                  <div id="panel-win" role="tabpanel" aria-labelledby="tab-win">
-                    <div class="cmd-row">
-                      <pre><code id="cmd-win">irm https://mk8.tools/install.ps1 | iex</code></pre>
-                      <button class="btn btn-primary" type="button" data-copy-target="cmd-win" data-status-target="copy-install-status" data-default-label="%s" data-copied-label="%s">%s</button>
-                    </div>
-                  </div>
-
-                  <div id="panel-unix" role="tabpanel" aria-labelledby="tab-unix" hidden>
-                    <div class="cmd-row">
-                      <pre><code id="cmd-unix">curl -fsSL https://mk8.tools/install.sh | bash</code></pre>
-                      <button class="btn btn-primary" type="button" data-copy-target="cmd-unix" data-status-target="copy-install-status" data-default-label="%s" data-copied-label="%s">%s</button>
-                    </div>
-                  </div>
-
-                  <div id="panel-zip" role="tabpanel" aria-labelledby="tab-zip" hidden>
-                    <p>%s</p>
-                    <div class="actions-row">
-                      <a class="btn btn-primary" href="https://github.com/gazolla/MK8/archive/refs/heads/main.zip">%s</a>
-                    </div>
-                  </div>
-                  <span id="copy-install-status" class="visually-hidden" aria-live="polite"></span>
                 </section>
 
                 <section aria-labelledby="arch-heading" style="margin-block-end: 2rem;">
@@ -147,18 +115,7 @@ public class HtmlRenderer {
                 t(lang, "Windows 10/11 (JDK 21+ &amp; JBang)", "Windows 10/11 (JDK 21+ &amp; JBang)"),
                 t(lang, "macOS / Linux (JDK 21+ &amp; JBang)", "macOS / Linux (JDK 21+ &amp; JBang)"),
                 t(lang, "Windows, macOS &amp; Linux (JDK 21+ &amp; JBang)", "Windows, macOS &amp; Linux (JDK 21+ &amp; JBang)"),
-                t(lang, "Other downloads", "Outros downloads"),
-                t(lang, "Install Kiwi", "Instalar o Kiwi"),
-                t(lang,
-                        "Installs JDK 21+ / JBang if missing, clones MK8, creates the global <code>kiwi</code> command, and starts the onboarding wizard.",
-                        "Instala JDK 21+ / JBang se faltar, baixa o MK8, cria o comando global <code>kiwi</code> e inicia o assistente de configuração."),
-                t(lang, "Installer options", "Opções de instalação"),
-                t(lang, "Download (.zip)", "Baixar (.zip)"),
-                t(lang, "Copy", "Copiar"), t(lang, "Copied!", "Copiado!"), t(lang, "Copy", "Copiar"),
-                t(lang, "Copy", "Copiar"), t(lang, "Copied!", "Copiado!"), t(lang, "Copy", "Copiar"),
-                t(lang, "Download the MK8 + Kiwi archive, extract it, and run <code>jbang projects/Kiwi/Start.java</code>.",
-                        "Baixe o arquivo do MK8 + Kiwi, extraia e execute <code>jbang projects/Kiwi/Start.java</code>."),
-                t(lang, "Download MK8 + Kiwi (.zip)", "Baixar MK8 + Kiwi (.zip)"),
+                t(lang, "Install guide &amp; downloads", "Guia de instalação e downloads"),
                 t(lang, "Layered Architecture", "Arquitetura em Camadas"),
                 t(lang,
                         "Dependencies point down only: MK8 provides the structural bus and interceptors; Kiwi is an application built above it.",
@@ -180,6 +137,11 @@ public class HtmlRenderer {
         );
 
         return layout("mk8.tools — MK8 & Kiwi Plugin Registry", "/", user, lang, body);
+    }
+
+    public String renderInstall(SessionService.SessionUser user, Lang lang) {
+        String body = lang == Lang.PT ? installPt() : installEn();
+        return layout(t(lang, "Install & Quickstart — mk8.tools", "Instalação & Quickstart — mk8.tools"), "/install", user, lang, body);
     }
 
     public String renderDocs(SessionService.SessionUser user, Lang lang) {
@@ -288,11 +250,17 @@ public class HtmlRenderer {
         }
 
         String body = """
-                <div class="page-banner">
-                  <img class="page-mascot" src="/img/kiwi-plugins.jpg" alt="Kiwi mascot with toolbox" width="80" height="80" loading="lazy">
-                  <div>
-                    <h1>%s</h1>
-                    <p class="lead" style="margin:0;">%s</p>
+                <div class="page-banner" style="justify-content: space-between;">
+                  <div style="display:flex; align-items:center; gap:1rem; flex-wrap:wrap;">
+                    <img class="page-mascot" src="/img/kiwi-plugins.jpg" alt="Kiwi mascot with toolbox" width="80" height="80" loading="lazy">
+                    <div>
+                      <h1>%s</h1>
+                      <p class="lead" style="margin:0;">%s</p>
+                    </div>
+                  </div>
+                  <div class="actions-row" style="margin:0;">
+                    <a class="btn" href="/create">%s</a>
+                    <a class="btn btn-primary" href="/publish">%s</a>
                   </div>
                 </div>
                 <search>
@@ -329,6 +297,8 @@ public class HtmlRenderer {
                 """.formatted(
                 t(lang, "Plugin Catalog", "Catálogo de Plugins"),
                 t(lang, "Browse verified tools, agents, and system services for MK8 &amp; Kiwi.", "Explore tools, agentes e serviços system para MK8 &amp; Kiwi."),
+                t(lang, "Create Plugin", "Criar Plugin"),
+                t(lang, "Publish Plugin", "Publicar Plugin"),
                 t(lang, "Search", "Buscar"),
                 q,
                 t(lang, "id, description, capability...", "id, descrição, capability..."),
@@ -629,7 +599,8 @@ Output: %s</code></pre>
 
     private String layout(String title, String activePath, SessionService.SessionUser user, Lang lang, String mainContent) {
         String authItem = user != null
-                ? "<li><form action=\"/auth/logout\" method=\"POST\" style=\"margin:0;\"><button class=\"nav-logout-btn\" type=\"submit\">"
+                ? "<li><a href=\"/publish\"" + currentAttr(activePath, "/publish") + ">" + t(lang, "Publish", "Publicar") + "</a></li>"
+                  + "<li><form action=\"/auth/logout\" method=\"POST\" style=\"margin:0;\"><button class=\"nav-logout-btn\" type=\"submit\">"
                   + t(lang, "Sign out", "Sair") + " (@" + esc(user.username()) + ")</button></form></li>"
                 : "<li><a href=\"/auth/github\">" + t(lang, "Sign in with GitHub", "Entrar com GitHub") + "</a></li>";
 
@@ -668,10 +639,9 @@ Output: %s</code></pre>
                           </button>
                           <ul id="site-menu" class="site-menu" popover="auto">
                             <li><a href="/"%s>%s</a></li>
+                            <li><a href="/install"%s>%s</a></li>
                             <li><a href="/plugins"%s>Plugins</a></li>
                             <li><a href="/docs"%s>Docs</a></li>
-                            <li><a href="/create"%s>%s</a></li>
-                            <li><a href="/publish"%s>%s</a></li>
                             <li><a href="/about"%s>%s</a></li>
                             %s
                           </ul>
@@ -705,10 +675,9 @@ Output: %s</code></pre>
                 title,
                 t(lang, "Primary", "Principal"),
                 currentAttr(activePath, "/"), t(lang, "Home", "Início"),
+                currentAttr(activePath, "/install"), t(lang, "Install", "Instalar"),
                 currentAttr(activePath, "/plugins"),
                 currentAttr(activePath, "/docs"),
-                currentAttr(activePath, "/create"), t(lang, "Create", "Criar"),
-                currentAttr(activePath, "/publish"), t(lang, "Publish", "Publicar"),
                 currentAttr(activePath, "/about"), t(lang, "About", "Sobre"),
                 authItem,
                 langSwitch,
@@ -928,6 +897,226 @@ Output: %s</code></pre>
                   `Compress-Archive -Path .\\<plugin-id>\\* -DestinationPath .\\<plugin-id>-<version>.zip -Force`
                 - Publish at https://mk8.tools/publish
                 """.stripTrailing();
+    }
+
+    private static String installEn() {
+        return """
+                <article>
+                  <h1>Install MK8 &amp; Kiwi — Quickstart</h1>
+                  <p class="lead">
+                    Set up the MK8 microkernel and the Kiwi multi-agent application on Windows, macOS, or Linux.
+                    Every plugin runs as its own OS process launched by <strong>JBang</strong> on Java 21+.
+                  </p>
+
+                  <h2>1. Prerequisites</h2>
+                  <ul>
+                    <li><strong>JDK 21 or newer</strong> (<code>java -version</code>) &mdash; auto-installed on Windows via <code>winget</code> if missing.</li>
+                    <li><strong>JBang</strong> on your <code>PATH</code> (<code>jbang version</code>) &mdash; auto-installed by the setup script if missing.</li>
+                    <li><strong>LLM API key:</strong> Kiwi agents use OpenRouter by default (<code>OPENROUTER_API_KEY</code>) or any OpenAI-compatible provider.</li>
+                    <li><strong>Optional:</strong> <code>BRAVE_API_KEY</code> (web search) and a Telegram Bot Token.</li>
+                  </ul>
+
+                  <section id="install" class="install-box" aria-labelledby="install-heading" style="margin-block: 1.5rem;">
+                    <h2 id="install-heading">2. One-Command Install</h2>
+                    <div class="tab-list" role="tablist" aria-label="Installer options">
+                      <button id="tab-win" class="tab-btn" type="button" role="tab" aria-selected="true" aria-controls="panel-win" data-os="windows">Windows (PowerShell)</button>
+                      <button id="tab-unix" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-unix" data-os="unix">macOS / Linux (Bash)</button>
+                      <button id="tab-zip" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-zip" data-os="zip">Download (.zip)</button>
+                    </div>
+
+                    <div id="panel-win" role="tabpanel" aria-labelledby="tab-win">
+                      <div class="cmd-row">
+                        <pre><code id="cmd-win">irm https://mk8.tools/install.ps1 | iex</code></pre>
+                        <button class="btn btn-primary" type="button" data-copy-target="cmd-win" data-status-target="copy-install-status" data-default-label="Copy" data-copied-label="Copied!">Copy</button>
+                      </div>
+                    </div>
+
+                    <div id="panel-unix" role="tabpanel" aria-labelledby="tab-unix" hidden>
+                      <div class="cmd-row">
+                        <pre><code id="cmd-unix">curl -fsSL https://mk8.tools/install.sh | bash</code></pre>
+                        <button class="btn btn-primary" type="button" data-copy-target="cmd-unix" data-status-target="copy-install-status" data-default-label="Copy" data-copied-label="Copied!">Copy</button>
+                      </div>
+                    </div>
+
+                    <div id="panel-zip" role="tabpanel" aria-labelledby="tab-zip" hidden>
+                      <p>Download the MK8 + Kiwi archive, extract it, and run <code>jbang projects/Kiwi/Start.java</code>.</p>
+                      <div class="actions-row">
+                        <a class="btn btn-primary" href="https://github.com/gazolla/MK8/archive/refs/heads/main.zip">Download MK8 + Kiwi (.zip)</a>
+                      </div>
+                    </div>
+                    <span id="copy-install-status" class="visually-hidden" aria-live="polite"></span>
+                  </section>
+
+                  <h2>3. What the Installer Does</h2>
+                  <ol>
+                    <li>Checks for JDK 21+ and JBang (installing JBang automatically if absent).</li>
+                    <li>Clones <code>https://github.com/gazolla/MK8.git</code> into <code>~/.mk8</code> (or downloads the archive if <code>git</code> is not installed; re-running updates cleanly).</li>
+                    <li>Creates the global <code>kiwi</code> launcher in <code>%USERPROFILE%\\.kiwi\\bin\\kiwi.cmd</code> (Windows) or <code>~/.local/bin/kiwi</code> (macOS/Linux).</li>
+                  </ol>
+
+                  <h2>4. First Boot &amp; Onboarding</h2>
+                  <p>Run <code>kiwi</code> in a new terminal. On first launch without an LLM key configured, Kiwi offers to run the interactive onboarding wizard:</p>
+                  <pre><code># Start Kiwi (offers onboarding if unconfigured)
+kiwi
+
+# Or run onboarding directly
+jbang ~/.mk8/projects/Kiwi/Onboard.java          # interactive setup (--check verifies, --all prompts Vault secrets)
+jbang ~/.mk8/projects/Kiwi/Start.java --no-onboard</code></pre>
+
+                  <h2>5. MK8 Demo Projects</h2>
+                  <p>Want to explore the structural MK8 microkernel layer before running the full Kiwi assistant?</p>
+                  <div tabindex="0" role="region" aria-labelledby="demos-caption" class="table-wrapper" style="margin-block-end: 1.5rem;">
+                    <table>
+                      <caption id="demos-caption" class="visually-hidden">MK8 demo projects</caption>
+                      <thead>
+                        <tr>
+                          <th>Command</th>
+                          <th>What it demonstrates</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr>
+                          <th><code>jbang projects/SimpleProject/Start.java</code></th>
+                          <td data-label="Demonstrates">Two raw plugins exchanging events over UDS</td>
+                        </tr>
+                        <tr>
+                          <th><code>jbang projects/PluginProject/Start.java</code></th>
+                          <td data-label="Demonstrates">Plugins built on the <code>PluginBase</code> SDK</td>
+                        </tr>
+                        <tr>
+                          <th><code>jbang projects/InterceptorsProject/Start.java</code></th>
+                          <td data-label="Demonstrates">Tool, agent, and idempotency caching/collapsing</td>
+                        </tr>
+                        <tr>
+                          <th><code>jbang projects/BlackboardProject/Start.java</code></th>
+                          <td data-label="Demonstrates">Plugins sharing state via the Blackboard</td>
+                        </tr>
+                        <tr>
+                          <th><code>jbang projects/ChatAI/Start.java</code></th>
+                          <td data-label="Demonstrates">Minimal terminal chat with an LLM</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+
+                  <h2>6. Troubleshooting</h2>
+                  <ul>
+                    <li><strong><code>kiwi</code> command not found on Windows:</strong> open a new PowerShell window so the updated User <code>PATH</code> takes effect.</li>
+                    <li><strong>Slow first boot:</strong> JBang downloads Maven dependencies and caches compiled classes on the first run; subsequent starts are fast.</li>
+                    <li><strong>Running multiple instances:</strong> set <code>MK8_SOCKET=/tmp/mk8/custom.sock</code> (or <code>-Dmk8.socket=...</code>) to isolate buses.</li>
+                  </ul>
+                </article>
+                """;
+    }
+
+    private static String installPt() {
+        return """
+                <article>
+                  <h1>Instalar MK8 &amp; Kiwi — Quickstart</h1>
+                  <p class="lead">
+                    Configure o microkernel MK8 e a aplicação multi-agente Kiwi no Windows, macOS ou Linux.
+                    Cada plugin roda em seu próprio processo do SO via <strong>JBang</strong> sobre Java 21+.
+                  </p>
+
+                  <h2>1. Pré-requisitos</h2>
+                  <ul>
+                    <li><strong>JDK 21 ou superior</strong> (<code>java -version</code>) &mdash; instalado automaticamente no Windows via <code>winget</code> se faltar.</li>
+                    <li><strong>JBang</strong> no <code>PATH</code> (<code>jbang version</code>) &mdash; instalado automaticamente pelo script se faltar.</li>
+                    <li><strong>Chave de LLM:</strong> os agentes do Kiwi usam OpenRouter por padrão (<code>OPENROUTER_API_KEY</code>) ou qualquer provedor compatível com OpenAI.</li>
+                    <li><strong>Opcional:</strong> <code>BRAVE_API_KEY</code> (busca web) e Token de Bot do Telegram.</li>
+                  </ul>
+
+                  <section id="install" class="install-box" aria-labelledby="install-heading" style="margin-block: 1.5rem;">
+                    <h2 id="install-heading">2. Instalação em Um Comando</h2>
+                    <div class="tab-list" role="tablist" aria-label="Opções de instalação">
+                      <button id="tab-win" class="tab-btn" type="button" role="tab" aria-selected="true" aria-controls="panel-win" data-os="windows">Windows (PowerShell)</button>
+                      <button id="tab-unix" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-unix" data-os="unix">macOS / Linux (Bash)</button>
+                      <button id="tab-zip" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-zip" data-os="zip">Baixar (.zip)</button>
+                    </div>
+
+                    <div id="panel-win" role="tabpanel" aria-labelledby="tab-win">
+                      <div class="cmd-row">
+                        <pre><code id="cmd-win">irm https://mk8.tools/install.ps1 | iex</code></pre>
+                        <button class="btn btn-primary" type="button" data-copy-target="cmd-win" data-status-target="copy-install-status" data-default-label="Copiar" data-copied-label="Copiado!">Copiar</button>
+                      </div>
+                    </div>
+
+                    <div id="panel-unix" role="tabpanel" aria-labelledby="tab-unix" hidden>
+                      <div class="cmd-row">
+                        <pre><code id="cmd-unix">curl -fsSL https://mk8.tools/install.sh | bash</code></pre>
+                        <button class="btn btn-primary" type="button" data-copy-target="cmd-unix" data-status-target="copy-install-status" data-default-label="Copiar" data-copied-label="Copiado!">Copiar</button>
+                      </div>
+                    </div>
+
+                    <div id="panel-zip" role="tabpanel" aria-labelledby="tab-zip" hidden>
+                      <p>Baixe o arquivo do MK8 + Kiwi, extraia e execute <code>jbang projects/Kiwi/Start.java</code>.</p>
+                      <div class="actions-row">
+                        <a class="btn btn-primary" href="https://github.com/gazolla/MK8/archive/refs/heads/main.zip">Baixar MK8 + Kiwi (.zip)</a>
+                      </div>
+                    </div>
+                    <span id="copy-install-status" class="visually-hidden" aria-live="polite"></span>
+                  </section>
+
+                  <h2>3. O que o instalador faz</h2>
+                  <ol>
+                    <li>Verifica JDK 21+ e JBang (instalando o JBang automaticamente se não existir).</li>
+                    <li>Clona <code>https://github.com/gazolla/MK8.git</code> em <code>~/.mk8</code> (ou baixa o `.zip` se não houver <code>git</code>; rodar novamente atualiza o diretório).</li>
+                    <li>Cria o comando global <code>kiwi</code> em <code>%USERPROFILE%\\.kiwi\\bin\\kiwi.cmd</code> (Windows) ou <code>~/.local/bin/kiwi</code> (macOS/Linux).</li>
+                  </ol>
+
+                  <h2>4. Primeiro Boot &amp; Onboarding</h2>
+                  <p>Execute <code>kiwi</code> em um novo terminal. Na primeira execução sem chave de LLM configurada, o Kiwi oferece o assistente interativo:</p>
+                  <pre><code># Iniciar o Kiwi (oferece onboarding se não configurado)
+kiwi
+
+# Ou rodar o onboarding diretamente
+jbang ~/.mk8/projects/Kiwi/Onboard.java          # setup interativo (--check verifica, --all pede segredos do Vault)
+jbang ~/.mk8/projects/Kiwi/Start.java --no-onboard</code></pre>
+
+                  <h2>5. Projetos Demo do MK8</h2>
+                  <p>Quer testar a camada estrutural do microkernel MK8 antes de rodar o Kiwi completo?</p>
+                  <div tabindex="0" role="region" aria-labelledby="demos-caption" class="table-wrapper" style="margin-block-end: 1.5rem;">
+                    <table>
+                      <caption id="demos-caption" class="visually-hidden">Projetos demo do MK8</caption>
+                      <thead>
+                        <tr>
+                          <th>Comando</th>
+                          <th>O que demonstra</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr>
+                          <th><code>jbang projects/SimpleProject/Start.java</code></th>
+                          <td data-label="Demonstra">Dois plugins trocando eventos puros via UDS</td>
+                        </tr>
+                        <tr>
+                          <th><code>jbang projects/PluginProject/Start.java</code></th>
+                          <td data-label="Demonstra">Plugins construídos sobre o SDK <code>PluginBase</code></td>
+                        </tr>
+                        <tr>
+                          <th><code>jbang projects/InterceptorsProject/Start.java</code></th>
+                          <td data-label="Demonstra">Tool, agente e cache/colapso de idempotência</td>
+                        </tr>
+                        <tr>
+                          <th><code>jbang projects/BlackboardProject/Start.java</code></th>
+                          <td data-label="Demonstra">Plugins compartilhando estado pelo Blackboard</td>
+                        </tr>
+                        <tr>
+                          <th><code>jbang projects/ChatAI/Start.java</code></th>
+                          <td data-label="Demonstra">Chat mínimo no terminal com LLM</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+
+                  <h2>6. Troubleshooting</h2>
+                  <ul>
+                    <li><strong>Comando <code>kiwi</code> não encontrado no Windows:</strong> abra uma nova janela do PowerShell para carregar o <code>PATH</code> atualizado.</li>
+                    <li><strong>Primeira execução demorada:</strong> o JBang baixa dependências Maven e gera cache na primeira vez; os próximos boots são rápidos.</li>
+                    <li><strong>Múltiplas instâncias:</strong> defina <code>MK8_SOCKET=/tmp/mk8/custom.sock</code> (ou <code>-Dmk8.socket=...</code>) para isolar barramentos.</li>
+                  </ul>
+                </article>
+                """;
     }
 
     private static String docsEn() {

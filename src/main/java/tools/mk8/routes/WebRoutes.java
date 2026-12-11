@@ -58,6 +58,7 @@ public class WebRoutes {
 
     public void register(Javalin app) {
         app.get("/", this::home);
+        app.get("/install", this::installPage);
         app.get("/docs", this::docs);
         app.get("/create", this::createPage);
         app.get("/about", this::aboutPage);
@@ -203,6 +204,11 @@ public class WebRoutes {
         PluginPage recent = pluginService.search(PluginFilter.normalized(null, null, null, null, "recent", 1, 6));
         SessionService.SessionUser user = authRoutes.currentUser(ctx).orElse(null);
         ctx.html(renderer.renderHome(recent, user, resolveLang(ctx)));
+    }
+
+    private void installPage(Context ctx) {
+        SessionService.SessionUser user = authRoutes.currentUser(ctx).orElse(null);
+        ctx.html(renderer.renderInstall(user, resolveLang(ctx)));
     }
 
     private void docs(Context ctx) {
