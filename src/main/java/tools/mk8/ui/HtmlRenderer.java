@@ -61,7 +61,7 @@ public class HtmlRenderer {
 
         String body = """
                 <section class="hero">
-                  <div class="hero-emblem" aria-hidden="true">🥝</div>
+                  <img class="hero-mascot" src="/img/kiwi-hero.jpg" alt="Kiwi mascot" width="96" height="96">
                   <div class="hero-pill">
                     <span aria-hidden="true">⚡</span>
                     <span>%s</span>
@@ -220,7 +220,13 @@ public class HtmlRenderer {
         }
 
         String body = """
-                <h1>%s</h1>
+                <div class="page-banner">
+                  <img class="page-mascot" src="/img/kiwi-plugins.jpg" alt="Kiwi mascot with toolbox" width="80" height="80" loading="lazy">
+                  <div>
+                    <h1>%s</h1>
+                    <p class="lead" style="margin:0;">%s</p>
+                  </div>
+                </div>
                 <search>
                   <form class="filter-form" action="/plugins" method="GET">
                     <div class="field">
@@ -254,6 +260,7 @@ public class HtmlRenderer {
                 %s
                 """.formatted(
                 t(lang, "Plugin Catalog", "Catálogo de Plugins"),
+                t(lang, "Browse verified tools, agents, and system services for MK8 &amp; Kiwi.", "Explore tools, agentes e serviços system para MK8 &amp; Kiwi."),
                 t(lang, "Search", "Buscar"),
                 q,
                 t(lang, "id, description, capability...", "id, descrição, capability..."),
@@ -437,13 +444,20 @@ Output: %s</code></pre>
                             "GitHub OAuth is not configured in this environment (set <code>GITHUB_CLIENT_ID</code> and <code>GITHUB_CLIENT_SECRET</code>).",
                             "GitHub OAuth não configurado neste ambiente (defina <code>GITHUB_CLIENT_ID</code> e <code>GITHUB_CLIENT_SECRET</code>).") + "</p>";
             body = """
-                    <h1>%s</h1>
+                    <div class="page-banner">
+                      <img class="page-mascot" src="/img/kiwi-publish.jpg" alt="Kiwi mascot with package" width="80" height="80" loading="lazy">
+                      <div>
+                        <h1>%s</h1>
+                        <p class="lead" style="margin:0;">%s</p>
+                      </div>
+                    </div>
                     <div class="card">
                       <p class="lead">%s</p>
                       <div class="actions-row">%s</div>
                     </div>
                     """.formatted(
                     t(lang, "Publish Plugin", "Publicar Plugin"),
+                    t(lang, "Share your MK8/Kiwi bundle with the ecosystem.", "Compartilhe seu pacote MK8/Kiwi com o ecossistema."),
                     t(lang, "Sign in with your GitHub account to publish plugins and verify ownership of <code>plugin.id</code>.",
                             "Faça login com sua conta GitHub para publicar plugins e garantir autoria do <code>plugin.id</code>."),
                     cta
@@ -453,8 +467,13 @@ Output: %s</code></pre>
                     ? "<div class=\"alert\" role=\"alert\" aria-live=\"assertive\">" + esc(errorMessage) + "</div>"
                     : "";
             body = """
-                    <h1>%s</h1>
-                    <p class="lead">%s <strong>@%s</strong>. %s</p>
+                    <div class="page-banner">
+                      <img class="page-mascot" src="/img/kiwi-publish.jpg" alt="Kiwi mascot with package" width="80" height="80" loading="lazy">
+                      <div>
+                        <h1>%s</h1>
+                        <p class="lead" style="margin:0;">%s <strong>@%s</strong>. %s</p>
+                      </div>
+                    </div>
                     %s
                     <form id="publish-form" class="form-stack" action="/publish" method="POST" enctype="multipart/form-data">
                       <input type="hidden" name="csrf_token" value="%s">
@@ -563,13 +582,14 @@ Output: %s</code></pre>
                     } catch (_) {}
                   </script>
                   <title>%s</title>
+                  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
                   <link rel="stylesheet" href="/css/app.css">
                 </head>
                 <body>
                   <header class="site-header">
                     <div class="header-inner">
                       <a class="site-logo" href="/">
-                        <span class="logo-badge">MK8</span>
+                        <img class="logo-icon" src="/favicon.svg" alt="" width="28" height="28">
                         <span>mk8.tools</span>
                       </a>
                       <div class="header-actions">
@@ -843,11 +863,16 @@ Output: %s</code></pre>
     private static String docsEn() {
         return """
                 <article>
-                  <h1>MK8 Architecture, UDS Bus &amp; Plugin Contract</h1>
-                  <p class="lead">
-                    MK8 follows a <strong>hub-and-spoke</strong> architecture: the Kernel is the single meeting point, and every plugin
-                    is an independent OS process. All communication flows through the bus as JSON event frames.
-                  </p>
+                  <div class="page-banner">
+                    <img class="page-mascot" src="/img/kiwi-docs.jpg" alt="Kiwi mascot reading manual" width="80" height="80" loading="lazy">
+                    <div>
+                      <h1>MK8 Architecture, UDS Bus &amp; Plugin Contract</h1>
+                      <p class="lead" style="margin:0;">
+                        MK8 follows a <strong>hub-and-spoke</strong> architecture: the Kernel is the single meeting point, and every plugin
+                        is an independent OS process. All communication flows through the bus as JSON event frames.
+                      </p>
+                    </div>
+                  </div>
 
                   <h2>1. Three-Layer Architecture</h2>
                   <pre><code>┌──────────────────────────────────────────────────────────┐
@@ -1009,11 +1034,16 @@ Output: %s</code></pre>
     private static String docsPt() {
         return """
                 <article>
-                  <h1>Arquitetura MK8, Barramento UDS &amp; Contrato de Plugins</h1>
-                  <p class="lead">
-                    O MK8 segue uma arquitetura <strong>hub-and-spoke</strong>: o Kernel é o único ponto de encontro, e cada plugin
-                    é um processo independente do sistema operacional. Toda comunicação passa pelo barramento em forma de eventos JSON.
-                  </p>
+                  <div class="page-banner">
+                    <img class="page-mascot" src="/img/kiwi-docs.jpg" alt="Mascote Kiwi lendo manual" width="80" height="80" loading="lazy">
+                    <div>
+                      <h1>Arquitetura MK8, Barramento UDS &amp; Contrato de Plugins</h1>
+                      <p class="lead" style="margin:0;">
+                        O MK8 segue uma arquitetura <strong>hub-and-spoke</strong>: o Kernel é o único ponto de encontro, e cada plugin
+                        é um processo independente do sistema operacional. Toda comunicação passa pelo barramento em forma de eventos JSON.
+                      </p>
+                    </div>
+                  </div>
 
                   <h2>1. Arquitetura em 3 Camadas</h2>
                   <pre><code>┌──────────────────────────────────────────────────────────┐

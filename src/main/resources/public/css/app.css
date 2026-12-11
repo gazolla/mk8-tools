@@ -415,6 +415,43 @@ main {
   overflow: hidden;
 }
 
+.hero-mascot {
+  inline-size: 6rem;
+  block-size: 6rem;
+  border-radius: 999px;
+  object-fit: cover;
+  border: 2px solid rgb(255 255 255 / 0.35);
+  box-shadow: 0 12px 28px -6px rgb(0 0 0 / 0.4);
+  margin-inline: auto;
+  margin-block-end: 1.15rem;
+  display: block;
+}
+
+.logo-icon {
+  inline-size: 28px;
+  block-size: 28px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.page-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  margin-block-end: 1.5rem;
+}
+
+.page-mascot {
+  inline-size: 5rem;
+  block-size: 5rem;
+  border-radius: 1rem;
+  object-fit: cover;
+  border: 1px solid var(--border);
+  box-shadow: 0 8px 20px -8px rgb(15 23 42 / 0.25);
+  flex-shrink: 0;
+}
+
 .hero-emblem {
   inline-size: 3.5rem;
   block-size: 3.5rem;
