@@ -24,11 +24,12 @@ public class S3StorageService implements StorageService {
 
     public S3StorageService(String endpoint, String bucket, String accessKey, String secretKey, String region) {
         this.bucket = bucket;
+        boolean pathStyle = Boolean.parseBoolean(System.getenv().getOrDefault("S3_PATH_STYLE", "false"));
         var builder = S3Client.builder()
                 .httpClientBuilder(UrlConnectionHttpClient.builder())
-                .region(Region.of(region == null || region.isBlank() ? "us-east-1" : region))
+                .region(Region.of(region == null || region.isBlank() ? "auto" : region))
                 .credentialsProvider(StaticCredentialsProvider.create(AwsBasicCredentials.create(accessKey, secretKey)))
-                .serviceConfiguration(S3Configuration.builder().pathStyleAccessEnabled(true).build());
+                .serviceConfiguration(S3Configuration.builder().pathStyleAccessEnabled(pathStyle).build());
         if (endpoint != null && !endpoint.isBlank()) {
             builder.endpointOverride(URI.create(endpoint));
         }
