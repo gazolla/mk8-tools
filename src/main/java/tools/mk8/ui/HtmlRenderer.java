@@ -402,7 +402,7 @@ Output: %s</code></pre>
         String requiresSection = renderRequiresSection(v.manifest().get("requires"), lang);
 
         String repoLink = d.repositoryUrl() != null && !d.repositoryUrl().isBlank()
-                ? "<a class=\"btn\" href=\"" + esc(d.repositoryUrl()) + "\" rel=\"noopener noreferrer\">" + t(lang, "Repository", "Repositório") + "</a>"
+                ? "<a class=\"btn\" href=\"" + esc(safeHref(d.repositoryUrl())) + "\" rel=\"noopener noreferrer\">" + t(lang, "Repository", "Repositório") + "</a>"
                 : "";
 
         String body = """
@@ -466,7 +466,7 @@ Output: %s</code></pre>
                 esc(d.id()), esc(d.type()), esc(v.version()),
                 esc(d.description()),
                 avatarImg(d.author().avatarUrl(), d.author().username()),
-                esc(d.author().profileUrl() != null ? d.author().profileUrl() : "#"),
+                esc(safeHref(d.author().profileUrl())),
                 esc(d.author().username()),
                 d.downloads(),
                 esc(v.sha256()),
@@ -615,7 +615,9 @@ Output: %s</code></pre>
     private String layout(String title, String activePath, SessionService.SessionUser user, Lang lang, String mainContent) {
         String authItem = user != null
                 ? "<li><a href=\"/publish\"" + currentAttr(activePath, "/publish") + ">" + t(lang, "Publish", "Publicar") + "</a></li>"
-                  + "<li><form action=\"/auth/logout\" method=\"POST\" style=\"margin:0;\"><button class=\"nav-logout-btn\" type=\"submit\">"
+                  + "<li><form action=\"/auth/logout\" method=\"POST\" style=\"margin:0;\">"
+                  + "<input type=\"hidden\" name=\"csrf_token\" value=\"__MK8_LOGOUT_CSRF__\">"
+                  + "<button class=\"nav-logout-btn\" type=\"submit\">"
                   + t(lang, "Sign out", "Sair") + " (@" + esc(user.username()) + ")</button></form></li>"
                 : "<li><a href=\"/auth/github\">" + t(lang, "Sign in with GitHub", "Entrar com GitHub") + "</a></li>";
 
@@ -630,7 +632,7 @@ Output: %s</code></pre>
                   <meta charset="utf-8">
                   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
                   <meta name="color-scheme" content="light dark">
-                  <script>
+                  <script nonce="__MK8_NONCE__">
                     try {
                       document.querySelector('meta[name="color-scheme"]').content = localStorage.getItem("color-scheme") ?? "light dark";
                     } catch (_) {}
@@ -1740,10 +1742,33 @@ jbang ~/.mk8/projects/Kiwi/Start.java --no-onboard</code></pre>
     }
 
     private static String avatarImg(String url, String username) {
+        String safe = safeImgSrc(url);
+        if (safe.isEmpty()) {
+            return "";
+        }
+        return "<img class=\"avatar\" src=\"" + esc(safe) + "\" alt=\"" + esc(username) + "\" width=\"20\" height=\"20\" loading=\"lazy\">";
+    }
+
+    private static String safeHref(String url) {
+        if (url == null || url.isBlank()) {
+            return "#";
+        }
+        String trimmed = url.trim();
+        if (trimmed.startsWith("https://") || trimmed.startsWith("http://") || trimmed.startsWith("/")) {
+            return trimmed;
+        }
+        return "#";
+    }
+
+    private static String safeImgSrc(String url) {
         if (url == null || url.isBlank()) {
             return "";
         }
-        return "<img class=\"avatar\" src=\"" + esc(url) + "\" alt=\"" + esc(username) + "\" width=\"20\" height=\"20\" loading=\"lazy\">";
+        String trimmed = url.trim();
+        if (trimmed.startsWith("https://") || trimmed.startsWith("http://") || trimmed.startsWith("/")) {
+            return trimmed;
+        }
+        return "";
     }
 
     private String renderMarkdown(String md) {

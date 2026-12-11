@@ -9,6 +9,7 @@ import tools.mk8.db.RegistryRepository;
 import tools.mk8.model.Models.*;
 import tools.mk8.service.BundleValidator;
 import tools.mk8.service.PluginService;
+import tools.mk8.service.RateLimiter;
 import tools.mk8.service.SessionService;
 import tools.mk8.storage.StorageService;
 
@@ -29,6 +30,7 @@ public class ApiRoutes {
     private final PluginService pluginService;
     private final AuthRoutes authRoutes;
     private final SessionService sessionService;
+    private final RateLimiter rateLimiter;
 
     public ApiRoutes(
             AppConfig config,
@@ -36,7 +38,8 @@ public class ApiRoutes {
             StorageService storage,
             PluginService pluginService,
             AuthRoutes authRoutes,
-            SessionService sessionService
+            SessionService sessionService,
+            RateLimiter rateLimiter
     ) {
         this.config = config;
         this.repository = repository;
@@ -44,6 +47,7 @@ public class ApiRoutes {
         this.pluginService = pluginService;
         this.authRoutes = authRoutes;
         this.sessionService = sessionService;
+        this.rateLimiter = rateLimiter;
     }
 
     public void register(Javalin app) {
@@ -136,19 +140,28 @@ public class ApiRoutes {
     }
 
     private void serveDownload(Context ctx, String id, String version) {
+        if (!rateLimiter.allow("download", RateLimiter.clientIp(ctx), 60, 60_000L)) {
+            ctx.status(HttpStatus.TOO_MANY_REQUESTS).json(Map.of("error", "Rate limit exceeded"));
+            return;
+        }
         Optional<PluginService.DownloadBundle> bundleOpt = pluginService.download(id, version);
         if (bundleOpt.isEmpty()) {
             ctx.status(HttpStatus.NOT_FOUND).json(Map.of("error", "Plugin bundle not found"));
             return;
         }
         PluginService.DownloadBundle b = bundleOpt.get();
+        String safeFile = (b.pluginId() + "-" + b.version()).replaceAll("[^a-zA-Z0-9._-]", "_") + ".zip";
         ctx.contentType("application/zip")
-                .header("Content-Disposition", "attachment; filename=\"" + b.pluginId() + "-" + b.version() + ".zip\"")
+                .header("Content-Disposition", "attachment; filename=\"" + safeFile + "\"")
                 .header("X-Checksum-Sha256", b.sha256())
                 .result(b.bytes());
     }
 
     private void publishPlugin(Context ctx) {
+        if (!rateLimiter.allow("upload", RateLimiter.clientIp(ctx), 10, 60_000L)) {
+            ctx.status(HttpStatus.TOO_MANY_REQUESTS).json(Map.of("error", "Upload rate limit exceeded"));
+            return;
+        }
         Optional<SessionService.SessionUser> userOpt = authRoutes.currentUser(ctx);
         if (userOpt.isEmpty()) {
             ctx.status(HttpStatus.UNAUTHORIZED).json(Map.of("error", "Authentication required"));
@@ -163,6 +176,11 @@ public class ApiRoutes {
         String csrf = ctx.header("X-CSRF-Token");
         if (csrf == null) {
             csrf = ctx.formParam("csrf_token");
+        }
+        boolean browserRequest = ctx.header("Origin") != null || ctx.header("Referer") != null || ctx.header("Sec-Fetch-Site") != null;
+        if (browserRequest && !sessionService.verifyCsrfToken(user.creatorId(), csrf)) {
+            ctx.status(HttpStatus.FORBIDDEN).json(Map.of("error", "Invalid or missing CSRF token"));
+            return;
         }
         if (csrf != null && !sessionService.verifyCsrfToken(user.creatorId(), csrf)) {
             ctx.status(HttpStatus.FORBIDDEN).json(Map.of("error", "Invalid CSRF token"));

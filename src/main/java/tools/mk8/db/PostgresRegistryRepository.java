@@ -85,8 +85,12 @@ public class PostgresRegistryRepository implements RegistryRepository {
         List<Object> params = new ArrayList<>();
 
         if (filter.query() != null) {
-            where.append(" AND (p.id ILIKE ? OR p.description ILIKE ? OR array_to_string(p.capabilities, ',') ILIKE ? OR array_to_string(p.tags, ',') ILIKE ?) ");
-            String like = "%" + filter.query() + "%";
+            where.append(" AND (p.id ILIKE ? ESCAPE '\\' OR p.description ILIKE ? ESCAPE '\\' OR array_to_string(p.capabilities, ',') ILIKE ? ESCAPE '\\' OR array_to_string(p.tags, ',') ILIKE ? ESCAPE '\\') ");
+            String escaped = filter.query()
+                    .replace("\\", "\\\\")
+                    .replace("%", "\\%")
+                    .replace("_", "\\_");
+            String like = "%" + escaped + "%";
             params.add(like);
             params.add(like);
             params.add(like);

@@ -18,6 +18,7 @@ import tools.mk8.routes.AuthRoutes;
 import tools.mk8.routes.WebRoutes;
 import tools.mk8.service.BundleValidator;
 import tools.mk8.service.PluginService;
+import tools.mk8.service.RateLimiter;
 import tools.mk8.service.SessionService;
 import tools.mk8.storage.LocalStorageService;
 import tools.mk8.storage.S3StorageService;
@@ -26,6 +27,8 @@ import tools.mk8.ui.HtmlRenderer;
 
 import javax.sql.DataSource;
 import java.nio.file.Path;
+import java.security.SecureRandom;
+import java.util.Base64;
 
 /**
  * Main entrypoint for mk8-tools server.
@@ -33,6 +36,7 @@ import java.nio.file.Path;
 public class App {
 
     private static final Logger LOG = LoggerFactory.getLogger(App.class);
+    private static final SecureRandom NONCE_RANDOM = new SecureRandom();
 
     public static void main(String[] args) {
         AppConfig config = AppConfig.fromEnv();
@@ -81,14 +85,18 @@ public class App {
             RegistryRepository repository,
             StorageService storage
     ) {
+        if (config.isHttps() && config.sessionSecret().length() < 32) {
+            throw new IllegalStateException("SESSION_SECRET must be at least 32 characters in HTTPS production.");
+        }
         SessionService sessionService = new SessionService(config.sessionSecret());
         BundleValidator validator = new BundleValidator(mapper);
         PluginService pluginService = new PluginService(repository, storage, validator);
+        RateLimiter rateLimiter = new RateLimiter();
         HtmlRenderer renderer = new HtmlRenderer(mapper);
 
-        AuthRoutes authRoutes = new AuthRoutes(config, repository, sessionService, mapper);
-        ApiRoutes apiRoutes = new ApiRoutes(config, repository, storage, pluginService, authRoutes, sessionService);
-        WebRoutes webRoutes = new WebRoutes(config, pluginService, authRoutes, sessionService, renderer);
+        AuthRoutes authRoutes = new AuthRoutes(config, repository, sessionService, rateLimiter, mapper);
+        ApiRoutes apiRoutes = new ApiRoutes(config, repository, storage, pluginService, authRoutes, sessionService, rateLimiter);
+        WebRoutes webRoutes = new WebRoutes(config, pluginService, authRoutes, sessionService, rateLimiter, renderer);
 
         Javalin app = Javalin.create(javalinConfig -> {
             javalinConfig.jsonMapper(new JavalinJackson(mapper, false));
@@ -97,9 +105,27 @@ public class App {
         });
 
         app.before(ctx -> {
+            byte[] nonceBytes = new byte[16];
+            NONCE_RANDOM.nextBytes(nonceBytes);
+            String nonce = Base64.getUrlEncoder().withoutPadding().encodeToString(nonceBytes);
+            ctx.attribute("cspNonce", nonce);
+
             ctx.header("X-Content-Type-Options", "nosniff");
             ctx.header("X-Frame-Options", "DENY");
             ctx.header("Referrer-Policy", "strict-origin-when-cross-origin");
+            ctx.header("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+            ctx.header("Content-Security-Policy",
+                    "default-src 'self'; "
+                    + "img-src 'self' https://avatars.githubusercontent.com data:; "
+                    + "style-src 'self' 'unsafe-inline'; "
+                    + "script-src 'self' 'nonce-" + nonce + "' https://unpkg.com; "
+                    + "connect-src 'self'; "
+                    + "frame-ancestors 'none'; "
+                    + "base-uri 'self'; "
+                    + "form-action 'self' https://github.com");
+            if (config.isHttps()) {
+                ctx.header("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+            }
         });
 
         authRoutes.register(app);

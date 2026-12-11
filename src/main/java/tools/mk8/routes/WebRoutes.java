@@ -10,6 +10,7 @@ import tools.mk8.config.AppConfig;
 import tools.mk8.model.Models.*;
 import tools.mk8.service.BundleValidator;
 import tools.mk8.service.PluginService;
+import tools.mk8.service.RateLimiter;
 import tools.mk8.service.SessionService;
 import tools.mk8.ui.HtmlRenderer;
 import tools.mk8.ui.HtmlRenderer.Lang;
@@ -36,6 +37,7 @@ public class WebRoutes {
     private final PluginService pluginService;
     private final AuthRoutes authRoutes;
     private final SessionService sessionService;
+    private final RateLimiter rateLimiter;
     private final HtmlRenderer renderer;
     private final ObjectMapper mapper = new ObjectMapper();
     private final HttpClient httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(4)).build();
@@ -47,12 +49,14 @@ public class WebRoutes {
             PluginService pluginService,
             AuthRoutes authRoutes,
             SessionService sessionService,
+            RateLimiter rateLimiter,
             HtmlRenderer renderer
     ) {
         this.config = config;
         this.pluginService = pluginService;
         this.authRoutes = authRoutes;
         this.sessionService = sessionService;
+        this.rateLimiter = rateLimiter;
         this.renderer = renderer;
     }
 
@@ -203,45 +207,54 @@ public class WebRoutes {
         }
     }
 
+    private void sendHtml(Context ctx, SessionService.SessionUser user, String html) {
+        String nonce = ctx.attribute("cspNonce");
+        String csrf = user != null ? sessionService.createCsrfToken(user.creatorId()) : "";
+        String rendered = html
+                .replace("__MK8_NONCE__", HtmlRenderer.esc(nonce != null ? nonce : ""))
+                .replace("__MK8_LOGOUT_CSRF__", HtmlRenderer.esc(csrf));
+        ctx.html(rendered);
+    }
+
     private void home(Context ctx) {
         PluginPage recent = pluginService.search(PluginFilter.normalized(null, null, null, null, "recent", 1, 6));
         SessionService.SessionUser user = authRoutes.currentUser(ctx).orElse(null);
-        ctx.html(renderer.renderHome(recent, user, resolveLang(ctx)));
+        sendHtml(ctx, user, renderer.renderHome(recent, user, resolveLang(ctx)));
     }
 
     private void installPage(Context ctx) {
         SessionService.SessionUser user = authRoutes.currentUser(ctx).orElse(null);
-        ctx.html(renderer.renderInstall(user, resolveLang(ctx)));
+        sendHtml(ctx, user, renderer.renderInstall(user, resolveLang(ctx)));
     }
 
     private void docs(Context ctx) {
         SessionService.SessionUser user = authRoutes.currentUser(ctx).orElse(null);
-        ctx.html(renderer.renderDocs(user, resolveLang(ctx)));
+        sendHtml(ctx, user, renderer.renderDocs(user, resolveLang(ctx)));
     }
 
     private void createPage(Context ctx) {
         SessionService.SessionUser user = authRoutes.currentUser(ctx).orElse(null);
-        ctx.html(renderer.renderCreate(user, resolveLang(ctx)));
+        sendHtml(ctx, user, renderer.renderCreate(user, resolveLang(ctx)));
     }
 
     private void aboutPage(Context ctx) {
         SessionService.SessionUser user = authRoutes.currentUser(ctx).orElse(null);
-        ctx.html(renderer.renderAbout(loadCreatorProfile(), user, resolveLang(ctx)));
+        sendHtml(ctx, user, renderer.renderAbout(loadCreatorProfile(), user, resolveLang(ctx)));
     }
 
     private void termsPage(Context ctx) {
         SessionService.SessionUser user = authRoutes.currentUser(ctx).orElse(null);
-        ctx.html(renderer.renderTerms(user, resolveLang(ctx)));
+        sendHtml(ctx, user, renderer.renderTerms(user, resolveLang(ctx)));
     }
 
     private void privacyPage(Context ctx) {
         SessionService.SessionUser user = authRoutes.currentUser(ctx).orElse(null);
-        ctx.html(renderer.renderPrivacy(user, resolveLang(ctx)));
+        sendHtml(ctx, user, renderer.renderPrivacy(user, resolveLang(ctx)));
     }
 
     private void securityPage(Context ctx) {
         SessionService.SessionUser user = authRoutes.currentUser(ctx).orElse(null);
-        ctx.html(renderer.renderSecurity(user, resolveLang(ctx)));
+        sendHtml(ctx, user, renderer.renderSecurity(user, resolveLang(ctx)));
     }
 
     private HtmlRenderer.AboutProfile loadCreatorProfile() {
@@ -301,7 +314,7 @@ public class WebRoutes {
         );
         PluginPage page = pluginService.search(filter);
         SessionService.SessionUser user = authRoutes.currentUser(ctx).orElse(null);
-        ctx.html(renderer.renderCatalog(page, filter, user, resolveLang(ctx)));
+        sendHtml(ctx, user, renderer.renderCatalog(page, filter, user, resolveLang(ctx)));
     }
 
     private void pluginDetail(Context ctx) {
@@ -311,19 +324,24 @@ public class WebRoutes {
         SessionService.SessionUser user = authRoutes.currentUser(ctx).orElse(null);
         Lang lang = resolveLang(ctx);
         if (detailOpt.isEmpty()) {
-            ctx.status(HttpStatus.NOT_FOUND).html(renderer.renderNotFound(id, user, lang));
+            ctx.status(HttpStatus.NOT_FOUND);
+            sendHtml(ctx, user, renderer.renderNotFound(id, user, lang));
             return;
         }
-        ctx.html(renderer.renderPluginDetail(detailOpt.get(), config.baseUrl(), user, lang));
+        sendHtml(ctx, user, renderer.renderPluginDetail(detailOpt.get(), config.baseUrl(), user, lang));
     }
 
     private void publishPage(Context ctx) {
         SessionService.SessionUser user = authRoutes.currentUser(ctx).orElse(null);
         String csrfToken = user != null ? sessionService.createCsrfToken(user.creatorId()) : null;
-        ctx.html(renderer.renderPublish(user, csrfToken, null, config.hasGithubOAuth(), resolveLang(ctx)));
+        sendHtml(ctx, user, renderer.renderPublish(user, csrfToken, null, config.hasGithubOAuth(), resolveLang(ctx)));
     }
 
     private void handlePublishForm(Context ctx) {
+        if (!rateLimiter.allow("upload", RateLimiter.clientIp(ctx), 10, 60_000L)) {
+            ctx.status(HttpStatus.TOO_MANY_REQUESTS).result("Upload rate limit exceeded. Please try again later.");
+            return;
+        }
         Optional<SessionService.SessionUser> userOpt = authRoutes.currentUser(ctx);
         if (userOpt.isEmpty()) {
             ctx.redirect("/auth/github");
@@ -338,9 +356,8 @@ public class WebRoutes {
             String msg = lang == Lang.PT
                     ? "Sessão ou token CSRF inválido. Recarregue a página."
                     : "Invalid session or CSRF token. Please reload the page.";
-            ctx.status(HttpStatus.FORBIDDEN).html(
-                    renderer.renderPublish(user, csrfToken, msg, config.hasGithubOAuth(), lang)
-            );
+            ctx.status(HttpStatus.FORBIDDEN);
+            sendHtml(ctx, user, renderer.renderPublish(user, csrfToken, msg, config.hasGithubOAuth(), lang));
             return;
         }
 
@@ -349,18 +366,16 @@ public class WebRoutes {
             String msg = lang == Lang.PT
                     ? "Selecione um arquivo .zip válido do plugin."
                     : "Please select a valid plugin .zip file.";
-            ctx.status(HttpStatus.BAD_REQUEST).html(
-                    renderer.renderPublish(user, csrfToken, msg, config.hasGithubOAuth(), lang)
-            );
+            ctx.status(HttpStatus.BAD_REQUEST);
+            sendHtml(ctx, user, renderer.renderPublish(user, csrfToken, msg, config.hasGithubOAuth(), lang));
             return;
         }
         if (file.size() > BundleValidator.MAX_ZIP_BYTES) {
             String msg = lang == Lang.PT
                     ? "O arquivo .zip excede o limite máximo de 5 MB."
                     : "The .zip file exceeds the 5 MB limit.";
-            ctx.status(HttpStatus.BAD_REQUEST).html(
-                    renderer.renderPublish(user, csrfToken, msg, config.hasGithubOAuth(), lang)
-            );
+            ctx.status(HttpStatus.BAD_REQUEST);
+            sendHtml(ctx, user, renderer.renderPublish(user, csrfToken, msg, config.hasGithubOAuth(), lang));
             return;
         }
 
@@ -374,14 +389,18 @@ public class WebRoutes {
             );
             ctx.redirect(result.url());
         } catch (BundleValidator.ValidationException e) {
-            ctx.status(HttpStatus.BAD_REQUEST).html(renderer.renderPublish(user, csrfToken, e.getMessage(), config.hasGithubOAuth(), lang));
+            ctx.status(HttpStatus.BAD_REQUEST);
+            sendHtml(ctx, user, renderer.renderPublish(user, csrfToken, e.getMessage(), config.hasGithubOAuth(), lang));
         } catch (PluginService.ForbiddenException e) {
-            ctx.status(HttpStatus.FORBIDDEN).html(renderer.renderPublish(user, csrfToken, e.getMessage(), config.hasGithubOAuth(), lang));
+            ctx.status(HttpStatus.FORBIDDEN);
+            sendHtml(ctx, user, renderer.renderPublish(user, csrfToken, e.getMessage(), config.hasGithubOAuth(), lang));
         } catch (PluginService.ConflictException e) {
-            ctx.status(HttpStatus.CONFLICT).html(renderer.renderPublish(user, csrfToken, e.getMessage(), config.hasGithubOAuth(), lang));
+            ctx.status(HttpStatus.CONFLICT);
+            sendHtml(ctx, user, renderer.renderPublish(user, csrfToken, e.getMessage(), config.hasGithubOAuth(), lang));
         } catch (IOException e) {
             String msg = lang == Lang.PT ? "Erro ao ler o arquivo enviado." : "Failed to read uploaded file.";
-            ctx.status(HttpStatus.BAD_REQUEST).html(renderer.renderPublish(user, csrfToken, msg, config.hasGithubOAuth(), lang));
+            ctx.status(HttpStatus.BAD_REQUEST);
+            sendHtml(ctx, user, renderer.renderPublish(user, csrfToken, msg, config.hasGithubOAuth(), lang));
         }
     }
 }

@@ -10,6 +10,7 @@ import io.javalin.http.SameSite;
 import tools.mk8.config.AppConfig;
 import tools.mk8.db.RegistryRepository;
 import tools.mk8.model.Models.Creator;
+import tools.mk8.service.RateLimiter;
 import tools.mk8.service.SessionService;
 
 import java.net.URI;
@@ -34,13 +35,21 @@ public class AuthRoutes {
     private final AppConfig config;
     private final RegistryRepository repository;
     private final SessionService sessionService;
+    private final RateLimiter rateLimiter;
     private final ObjectMapper mapper;
     private final HttpClient httpClient;
 
-    public AuthRoutes(AppConfig config, RegistryRepository repository, SessionService sessionService, ObjectMapper mapper) {
+    public AuthRoutes(
+            AppConfig config,
+            RegistryRepository repository,
+            SessionService sessionService,
+            RateLimiter rateLimiter,
+            ObjectMapper mapper
+    ) {
         this.config = config;
         this.repository = repository;
         this.sessionService = sessionService;
+        this.rateLimiter = rateLimiter;
         this.mapper = mapper;
         this.httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(10))
@@ -58,6 +67,10 @@ public class AuthRoutes {
     }
 
     private void startGithubLogin(Context ctx) {
+        if (!rateLimiter.allow("auth", RateLimiter.clientIp(ctx), 20, 60_000L)) {
+            ctx.status(HttpStatus.TOO_MANY_REQUESTS).result("Too many authentication attempts. Please try again shortly.");
+            return;
+        }
         if (!config.hasGithubOAuth()) {
             ctx.status(HttpStatus.SERVICE_UNAVAILABLE)
                     .result("GitHub OAuth is not configured (set GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET).");
@@ -81,6 +94,10 @@ public class AuthRoutes {
     }
 
     private void handleGithubCallback(Context ctx) {
+        if (!rateLimiter.allow("auth-cb", RateLimiter.clientIp(ctx), 20, 60_000L)) {
+            ctx.status(HttpStatus.TOO_MANY_REQUESTS).result("Too many authentication attempts. Please try again shortly.");
+            return;
+        }
         if (!config.hasGithubOAuth()) {
             ctx.status(HttpStatus.SERVICE_UNAVAILABLE).result("GitHub OAuth is not configured.");
             return;
@@ -128,18 +145,44 @@ public class AuthRoutes {
             ctx.status(HttpStatus.FORBIDDEN).result("Invalid origin.");
             return;
         }
+        Optional<SessionService.SessionUser> userOpt = currentUser(ctx);
+        if (userOpt.isPresent() && !sessionService.verifyCsrfToken(userOpt.get().creatorId(), ctx.formParam("csrf_token"))) {
+            ctx.status(HttpStatus.FORBIDDEN).result("Invalid CSRF token.");
+            return;
+        }
         ctx.removeCookie(SessionService.SESSION_COOKIE, "/");
         ctx.redirect("/");
     }
 
     public static boolean isSameOrigin(Context ctx, String baseUrl) {
+        String secFetchSite = ctx.header("Sec-Fetch-Site");
+        if (secFetchSite != null && "cross-site".equalsIgnoreCase(secFetchSite.trim())) {
+            return false;
+        }
+        boolean allowLocal = baseUrl != null && !baseUrl.startsWith("https://");
         String origin = ctx.header("Origin");
-        if (origin == null || origin.isBlank()) {
+        if (origin != null && !origin.isBlank()) {
+            return matchesAllowedOrigin(origin.trim(), baseUrl, allowLocal);
+        }
+        String referer = ctx.header("Referer");
+        if (referer != null && !referer.isBlank()) {
+            try {
+                URI refUri = URI.create(referer.trim());
+                String refOrigin = refUri.getScheme() + "://" + refUri.getAuthority();
+                return matchesAllowedOrigin(refOrigin, baseUrl, allowLocal);
+            } catch (IllegalArgumentException e) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean matchesAllowedOrigin(String origin, String baseUrl, boolean allowLocal) {
+        if (baseUrl != null && origin.equalsIgnoreCase(baseUrl)) {
             return true;
         }
-        return origin.equalsIgnoreCase(baseUrl)
-                || origin.startsWith("http://localhost:")
-                || origin.startsWith("http://127.0.0.1:");
+        return allowLocal && (origin.startsWith("http://localhost:") || origin.startsWith("http://127.0.0.1:")
+                || origin.equals("http://localhost") || origin.equals("http://127.0.0.1"));
     }
 
     private String exchangeCodeForToken(String code) throws Exception {

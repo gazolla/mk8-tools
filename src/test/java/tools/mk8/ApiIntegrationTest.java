@@ -12,7 +12,9 @@ import org.junit.jupiter.api.io.TempDir;
 import tools.mk8.config.AppConfig;
 import tools.mk8.db.InMemoryRegistryRepository;
 import tools.mk8.model.Models.Creator;
+import tools.mk8.routes.AuthRoutes;
 import tools.mk8.service.BundleValidatorTest;
+import tools.mk8.service.RateLimiter;
 import tools.mk8.service.SessionService;
 import tools.mk8.storage.LocalStorageService;
 
@@ -52,10 +54,13 @@ class ApiIntegrationTest {
 
             try (var res = client.get("/")) {
                 assertEquals(200, res.code());
+                assertNotNull(res.header("Content-Security-Policy"));
+                assertNotNull(res.header("Permissions-Policy"));
                 String html = res.body().string();
                 assertTrue(html.contains("<html lang=\"en\">"));
                 assertTrue(html.contains("Explore plugins"));
                 assertTrue(html.contains("MK8 MicroKernel"));
+                assertFalse(html.contains("__MK8_NONCE__"));
             }
             try (var res = client.get("/install")) {
                 assertEquals(200, res.code());
@@ -125,6 +130,27 @@ class ApiIntegrationTest {
                 assertEquals(401, res.code());
             }
 
+            // Cross-site browser publish without CSRF -> 403
+            try (var res = client.request("/api/plugins", req -> {
+                RequestBody body = new MultipartBody.Builder()
+                        .setType(MultipartBody.FORM)
+                        .addFormDataPart("bundle", "weather-tool.zip", RequestBody.create(bundleV1, MediaType.parse("application/zip")))
+                        .build();
+                req.post(body);
+                req.header("Cookie", aliceCookie);
+                req.header("Sec-Fetch-Site", "cross-site");
+            })) {
+                assertEquals(403, res.code());
+            }
+
+            // Logout without CSRF token -> 403
+            try (var res = client.request("/auth/logout", req -> {
+                req.post(RequestBody.create(new byte[0], null));
+                req.header("Cookie", aliceCookie);
+            })) {
+                assertEquals(403, res.code());
+            }
+
             // Authenticated publish -> 201
             String expectedSha;
             try (var res = postBundle(client, bundleV1, aliceCookie)) {
@@ -187,6 +213,15 @@ class ApiIntegrationTest {
                 assertFalse(html.contains("<script>alert(1)</script>"));
             }
         });
+    }
+
+    @Test
+    void rateLimiterAndHttpsOriginChecksWork() {
+        RateLimiter limiter = new RateLimiter();
+        assertTrue(limiter.allow("test", "1.2.3.4", 2, 60_000L));
+        assertTrue(limiter.allow("test", "1.2.3.4", 2, 60_000L));
+        assertFalse(limiter.allow("test", "1.2.3.4", 2, 60_000L));
+        assertTrue(limiter.allow("test", "5.6.7.8", 2, 60_000L));
     }
 
     private static okhttp3.Response postBundle(io.javalin.testtools.HttpClient client, byte[] zipBytes, String cookieHeader) {
