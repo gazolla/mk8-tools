@@ -469,4 +469,72 @@ public class PostgresRegistryRepository implements RegistryRepository {
         String[] values = (String[]) arr.getArray();
         return values == null ? List.of() : Arrays.asList(values);
     }
+
+    // ── Publishing tokens ────────────────────────────────────────────────────
+
+    @Override
+    public ApiToken createApiToken(long creatorId, String name, String prefix, String tokenHash) {
+        String sql = "INSERT INTO api_tokens (creator_id, name, prefix, token_hash) VALUES (?, ?, ?, ?) RETURNING id, created_at";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, creatorId);
+            ps.setString(2, name);
+            ps.setString(3, prefix);
+            ps.setString(4, tokenHash);
+            try (ResultSet rs = ps.executeQuery()) {
+                rs.next();
+                return new ApiToken(rs.getLong("id"), name, prefix, rs.getTimestamp("created_at").toInstant(), null);
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Failed to create token", e);
+        }
+    }
+
+    @Override
+    public List<ApiToken> listApiTokens(long creatorId) {
+        String sql = "SELECT id, name, prefix, created_at, last_used_at FROM api_tokens"
+                + " WHERE creator_id = ? AND revoked_at IS NULL ORDER BY created_at DESC, id DESC";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, creatorId);
+            List<ApiToken> out = new ArrayList<>();
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    java.sql.Timestamp used = rs.getTimestamp("last_used_at");
+                    out.add(new ApiToken(rs.getLong("id"), rs.getString("name"), rs.getString("prefix"),
+                            rs.getTimestamp("created_at").toInstant(), used == null ? null : used.toInstant()));
+                }
+            }
+            return out;
+        } catch (SQLException e) {
+            throw new IllegalStateException("Failed to list tokens", e);
+        }
+    }
+
+    @Override
+    public boolean revokeApiToken(long creatorId, long tokenId) {
+        String sql = "UPDATE api_tokens SET revoked_at = NOW() WHERE id = ? AND creator_id = ? AND revoked_at IS NULL";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, tokenId);
+            ps.setLong(2, creatorId);
+            return ps.executeUpdate() == 1;
+        } catch (SQLException e) {
+            throw new IllegalStateException("Failed to revoke token", e);
+        }
+    }
+
+    @Override
+    public Optional<Creator> findCreatorByApiToken(String tokenHash) {
+        String sql = "UPDATE api_tokens SET last_used_at = NOW() WHERE token_hash = ? AND revoked_at IS NULL RETURNING creator_id";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, tokenHash);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? findCreatorById(rs.getLong("creator_id")) : Optional.empty();
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Failed to check token", e);
+        }
+    }
 }

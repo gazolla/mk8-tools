@@ -219,4 +219,47 @@ public class InMemoryRegistryRepository implements RegistryRepository {
         }
         return new DownloadStats(totalPlugins, totalDownloads, byCountry, byClient);
     }
+
+    // ── Publishing tokens ────────────────────────────────────────────────────
+
+    private record StoredToken(long id, long creatorId, String name, String prefix, String hash, Instant createdAt,
+                               Instant lastUsedAt, boolean revoked) {}
+
+    private final AtomicLong tokenSeq = new AtomicLong(1);
+    private final Map<Long, StoredToken> tokens = new ConcurrentHashMap<>();
+
+    @Override
+    public synchronized ApiToken createApiToken(long creatorId, String name, String prefix, String tokenHash) {
+        StoredToken t = new StoredToken(tokenSeq.getAndIncrement(), creatorId, name, prefix, tokenHash, Instant.now(), null, false);
+        tokens.put(t.id(), t);
+        return new ApiToken(t.id(), name, prefix, t.createdAt(), null);
+    }
+
+    @Override
+    public List<ApiToken> listApiTokens(long creatorId) {
+        return tokens.values().stream()
+                .filter(t -> t.creatorId() == creatorId && !t.revoked())
+                .sorted(Comparator.comparing(StoredToken::createdAt).reversed().thenComparing(StoredToken::id, Comparator.reverseOrder()))
+                .map(t -> new ApiToken(t.id(), t.name(), t.prefix(), t.createdAt(), t.lastUsedAt()))
+                .toList();
+    }
+
+    @Override
+    public synchronized boolean revokeApiToken(long creatorId, long tokenId) {
+        StoredToken t = tokens.get(tokenId);
+        if (t == null || t.creatorId() != creatorId || t.revoked()) return false;
+        tokens.put(tokenId, new StoredToken(t.id(), t.creatorId(), t.name(), t.prefix(), t.hash(), t.createdAt(), t.lastUsedAt(), true));
+        return true;
+    }
+
+    @Override
+    public synchronized Optional<Creator> findCreatorByApiToken(String tokenHash) {
+        for (StoredToken t : tokens.values()) {
+            if (!t.revoked() && t.hash().equals(tokenHash)) {
+                tokens.put(t.id(), new StoredToken(t.id(), t.creatorId(), t.name(), t.prefix(), t.hash(), t.createdAt(), Instant.now(), false));
+                return findCreatorById(t.creatorId());
+            }
+        }
+        return Optional.empty();
+    }
 }

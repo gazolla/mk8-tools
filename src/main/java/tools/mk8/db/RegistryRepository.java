@@ -49,4 +49,17 @@ public interface RegistryRepository {
     }
 
     DownloadStats getStats(String pluginId);
+
+    // ── Publishing tokens (only their SHA-256 is stored) ─────────────────────
+
+    ApiToken createApiToken(long creatorId, String name, String prefix, String tokenHash);
+
+    /** The creator's tokens that are not revoked, newest first. */
+    List<ApiToken> listApiTokens(long creatorId);
+
+    /** Revokes one of the creator's tokens; false when it is not theirs or already revoked. */
+    boolean revokeApiToken(long creatorId, long tokenId);
+
+    /** The creator owning a live token with this hash (its last use is recorded). */
+    Optional<Creator> findCreatorByApiToken(String tokenHash);
 }

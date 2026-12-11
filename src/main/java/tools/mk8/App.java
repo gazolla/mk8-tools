@@ -96,7 +96,7 @@ public class App {
 
         AuthRoutes authRoutes = new AuthRoutes(config, repository, sessionService, rateLimiter, mapper);
         ApiRoutes apiRoutes = new ApiRoutes(config, repository, storage, pluginService, authRoutes, sessionService, rateLimiter);
-        WebRoutes webRoutes = new WebRoutes(config, pluginService, authRoutes, sessionService, rateLimiter, renderer);
+        WebRoutes webRoutes = new WebRoutes(config, pluginService, authRoutes, sessionService, rateLimiter, renderer, repository);
 
         Javalin app = Javalin.create(javalinConfig -> {
             javalinConfig.jsonMapper(new JavalinJackson(mapper, false));

@@ -1,5 +1,7 @@
 package tools.mk8.routes;
 
+import tools.mk8.service.ApiTokens;
+import tools.mk8.db.RegistryRepository;
 import io.javalin.Javalin;
 import io.javalin.http.Context;
 import io.javalin.http.Cookie;
@@ -39,6 +41,7 @@ public class WebRoutes {
     private final SessionService sessionService;
     private final RateLimiter rateLimiter;
     private final HtmlRenderer renderer;
+    private final RegistryRepository repository;
     private final ObjectMapper mapper = new ObjectMapper();
     private final HttpClient httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(4)).build();
     private volatile HtmlRenderer.AboutProfile cachedProfile;
@@ -50,7 +53,8 @@ public class WebRoutes {
             AuthRoutes authRoutes,
             SessionService sessionService,
             RateLimiter rateLimiter,
-            HtmlRenderer renderer
+            HtmlRenderer renderer,
+            RegistryRepository repository
     ) {
         this.config = config;
         this.pluginService = pluginService;
@@ -58,6 +62,7 @@ public class WebRoutes {
         this.sessionService = sessionService;
         this.rateLimiter = rateLimiter;
         this.renderer = renderer;
+        this.repository = repository;
     }
 
     public void register(Javalin app) {
@@ -73,6 +78,9 @@ public class WebRoutes {
         app.get("/plugins/{id}", this::pluginDetail);
         app.get("/publish", this::publishPage);
         app.post("/publish", this::handlePublishForm);
+        app.get("/tokens", this::tokensPage);
+        app.post("/tokens", this::createToken);
+        app.post("/tokens/{id}/revoke", this::revokeToken);
         app.get("/lang/{code}", this::switchLang);
         app.get("/install.ps1", this::installPs1);
         app.get("/install.sh", this::installSh);
@@ -407,5 +415,65 @@ public class WebRoutes {
             ctx.status(HttpStatus.BAD_REQUEST);
             sendHtml(ctx, user, renderer.renderPublish(user, csrfToken, msg, config.hasGithubOAuth(), lang));
         }
+    }
+
+    // ── Publishing tokens ────────────────────────────────────────────────────
+
+    private void tokensPage(Context ctx) {
+        SessionService.SessionUser user = authRoutes.currentUser(ctx).orElse(null);
+        if (user == null) { ctx.redirect("/auth/github"); return; }
+        showTokens(ctx, user, null, null);
+    }
+
+    private void showTokens(Context ctx, SessionService.SessionUser user, String newToken, String error) {
+        sendHtml(ctx, user, renderer.renderTokens(user, sessionService.createCsrfToken(user.creatorId()),
+                repository.listApiTokens(user.creatorId()), newToken, error, resolveLang(ctx)));
+    }
+
+    /** The checks every token form shares: signed in, same origin, valid CSRF token. */
+    private SessionService.SessionUser tokenFormUser(Context ctx) {
+        SessionService.SessionUser user = authRoutes.currentUser(ctx).orElse(null);
+        if (user == null) { ctx.redirect("/auth/github"); return null; }
+        if (!rateLimiter.allow("tokens", RateLimiter.clientIp(ctx), 20, 60_000L)) {
+            ctx.status(HttpStatus.TOO_MANY_REQUESTS).result("Too many requests. Please try again shortly.");
+            return null;
+        }
+        if (!AuthRoutes.isSameOrigin(ctx, config.baseUrl())
+                || !sessionService.verifyCsrfToken(user.creatorId(), ctx.formParam("csrf_token"))) {
+            ctx.status(HttpStatus.FORBIDDEN);
+            showTokens(ctx, user, null, resolveLang(ctx) == Lang.PT
+                    ? "Sessão ou token CSRF inválido. Recarregue a página." : "Invalid session or CSRF token. Please reload the page.");
+            return null;
+        }
+        return user;
+    }
+
+    private void createToken(Context ctx) {
+        SessionService.SessionUser user = tokenFormUser(ctx);
+        if (user == null) return;
+        Lang lang = resolveLang(ctx);
+        if (repository.listApiTokens(user.creatorId()).size() >= ApiTokens.MAX_PER_CREATOR) {
+            ctx.status(HttpStatus.BAD_REQUEST);
+            showTokens(ctx, user, null, lang == Lang.PT
+                    ? "Limite de " + ApiTokens.MAX_PER_CREATOR + " tokens: revogue um antes de criar outro."
+                    : "Limit of " + ApiTokens.MAX_PER_CREATOR + " tokens: revoke one before creating another.");
+            return;
+        }
+        String name = Optional.ofNullable(ctx.formParam("name")).orElse("").strip();
+        if (name.isEmpty()) name = "Kiwi";
+        if (name.length() > 60) name = name.substring(0, 60);
+        String token = ApiTokens.newToken();
+        repository.createApiToken(user.creatorId(), name, ApiTokens.displayPrefix(token), ApiTokens.hash(token));
+        ctx.header("Cache-Control", "no-store");
+        showTokens(ctx, user, token, null);
+    }
+
+    private void revokeToken(Context ctx) {
+        SessionService.SessionUser user = tokenFormUser(ctx);
+        if (user == null) return;
+        long id;
+        try { id = Long.parseLong(ctx.pathParam("id")); } catch (NumberFormatException e) { ctx.status(HttpStatus.NOT_FOUND); return; }
+        repository.revokeApiToken(user.creatorId(), id);
+        ctx.redirect("/tokens");
     }
 }

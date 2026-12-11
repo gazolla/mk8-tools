@@ -7,6 +7,7 @@ import io.javalin.http.UploadedFile;
 import tools.mk8.config.AppConfig;
 import tools.mk8.db.RegistryRepository;
 import tools.mk8.model.Models.*;
+import tools.mk8.service.ApiTokens;
 import tools.mk8.service.BundleValidator;
 import tools.mk8.service.PluginService;
 import tools.mk8.service.RateLimiter;
@@ -180,6 +181,21 @@ public class ApiRoutes {
             ctx.status(HttpStatus.TOO_MANY_REQUESTS).json(Map.of("error", "Upload rate limit exceeded"));
             return;
         }
+        // A publishing token (scripts, MK8 applications): no cookie is involved, so no CSRF to check.
+        String authorization = ctx.header("Authorization");
+        if (authorization != null && authorization.regionMatches(true, 0, "Bearer ", 0, 7)) {
+            String token = authorization.substring(7).trim();
+            Optional<SessionService.SessionUser> tokenUser = ApiTokens.looksLikeToken(token)
+                    ? repository.findCreatorByApiToken(ApiTokens.hash(token)).map(c -> new SessionService.SessionUser(c.id(), c.username()))
+                    : Optional.empty();
+            if (tokenUser.isEmpty()) {
+                ctx.status(HttpStatus.UNAUTHORIZED).json(Map.of("error", "Invalid or revoked publishing token"));
+                return;
+            }
+            publishAs(ctx, tokenUser.get());
+            return;
+        }
+
         Optional<SessionService.SessionUser> userOpt = authRoutes.currentUser(ctx);
         if (userOpt.isEmpty()) {
             ctx.status(HttpStatus.UNAUTHORIZED).json(Map.of("error", "Authentication required"));
@@ -204,7 +220,11 @@ public class ApiRoutes {
             ctx.status(HttpStatus.FORBIDDEN).json(Map.of("error", "Invalid CSRF token"));
             return;
         }
+        publishAs(ctx, user);
+    }
 
+    /** The upload itself, for a creator already authenticated (session or publishing token). */
+    private void publishAs(Context ctx, SessionService.SessionUser user) {
         UploadedFile file = ctx.uploadedFile("bundle");
         if (file == null) {
             ctx.status(HttpStatus.BAD_REQUEST).json(Map.of("error", "Missing 'bundle' .zip file"));

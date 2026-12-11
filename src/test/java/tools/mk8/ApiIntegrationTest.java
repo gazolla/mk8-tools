@@ -13,6 +13,7 @@ import tools.mk8.config.AppConfig;
 import tools.mk8.db.InMemoryRegistryRepository;
 import tools.mk8.model.Models.Creator;
 import tools.mk8.routes.AuthRoutes;
+import tools.mk8.service.ApiTokens;
 import tools.mk8.service.BundleValidatorTest;
 import tools.mk8.service.RateLimiter;
 import tools.mk8.service.SessionService;
@@ -241,6 +242,92 @@ class ApiIntegrationTest {
         assertTrue(limiter.allow("test", "1.2.3.4", 2, 60_000L));
         assertFalse(limiter.allow("test", "1.2.3.4", 2, 60_000L));
         assertTrue(limiter.allow("test", "5.6.7.8", 2, 60_000L));
+    }
+
+    @Test
+    void publishingTokensPublishWithoutASessionAndCanBeRevoked() throws Exception {
+        InMemoryRegistryRepository repo = new InMemoryRegistryRepository();
+        Creator alice = repo.upsertCreator(1001L, "alice", "Alice", "https://example.com/a.png", "https://github.com/alice");
+        SessionService sessions = new SessionService(secret);
+        String aliceCookie = SessionService.SESSION_COOKIE + "=" + sessions.createSessionToken(alice.id(), alice.username());
+        byte[] bundle = BundleValidatorTest.zipOf(Map.of(
+                "plugin.json", BundleValidatorTest.validToolManifest("weather-tool", "1.0.0", false),
+                "WeatherTool.java", "public class WeatherTool {}",
+                "README.md", "# Weather Tool"));
+        byte[] bundleV2 = BundleValidatorTest.zipOf(Map.of(
+                "plugin.json", BundleValidatorTest.validToolManifest("weather-tool", "1.0.1", false),
+                "WeatherTool.java", "public class WeatherTool {}",
+                "README.md", "# Weather Tool"));
+
+        Javalin app = App.createJavalin(testConfig(), mapper, repo, new LocalStorageService(tempDir));
+        JavalinTest.test(app, (server, client) -> {
+            // The tokens page needs a signed-in creator
+            try (var res = client.request("/tokens", req -> req.get())) {
+                assertTrue(res.code() == 302 || res.request().url().toString().contains("/auth/github") || res.code() == 200);
+            }
+            // Creating a token: CSRF required
+            try (var res = client.request("/tokens", req -> {
+                req.post(new okhttp3.FormBody.Builder().add("name", "Kiwi").build());
+                req.header("Cookie", aliceCookie);
+            })) {
+                assertEquals(403, res.code());
+            }
+            String token;
+            try (var res = client.request("/tokens", req -> {
+                req.post(new okhttp3.FormBody.Builder().add("name", "Kiwi")
+                        .add("csrf_token", sessions.createCsrfToken(alice.id())).build());
+                req.header("Cookie", aliceCookie);
+            })) {
+                assertEquals(200, res.code());
+                String html = res.body().string();
+                var m = java.util.regex.Pattern.compile("mk8_[A-Za-z0-9_-]{40,}").matcher(html);
+                assertTrue(m.find(), "the new token is shown once");
+                token = m.group();
+                assertEquals("no-store", res.header("Cache-Control"));
+            }
+            assertEquals(1, repo.listApiTokens(alice.id()).size());
+            try (var res = client.request("/tokens", req -> req.header("Cookie", aliceCookie))) {
+                String html = res.body().string();
+                assertTrue(html.contains(ApiTokens.displayPrefix(token)) && !html.contains(token), "listed by prefix only");
+            }
+
+            // Publishing with the token: no cookie, no CSRF
+            try (var res = postWithToken(client, bundle, token)) {
+                assertEquals(201, res.code());
+                assertEquals("weather-tool", mapper.readTree(res.body().string()).get("id").asText());
+            }
+            assertNotNull(repo.listApiTokens(alice.id()).get(0).lastUsedAt(), "last use recorded");
+            try (var res = postWithToken(client, bundle, "mk8_" + "x".repeat(43))) {
+                assertEquals(401, res.code());
+            }
+            try (var res = postWithToken(client, bundle, "not-a-token")) {
+                assertEquals(401, res.code());
+            }
+
+            // Revoked: it stops working at once
+            long id = repo.listApiTokens(alice.id()).get(0).id();
+            try (var res = client.request("/tokens/" + id + "/revoke", req -> {
+                req.post(new okhttp3.FormBody.Builder().add("csrf_token", sessions.createCsrfToken(alice.id())).build());
+                req.header("Cookie", aliceCookie);
+            })) {
+                assertTrue(res.code() == 302 || res.code() == 200);
+            }
+            assertTrue(repo.listApiTokens(alice.id()).isEmpty());
+            try (var res = postWithToken(client, bundleV2, token)) {
+                assertEquals(401, res.code());
+            }
+        });
+    }
+
+    private static okhttp3.Response postWithToken(io.javalin.testtools.HttpClient client, byte[] zipBytes, String token) {
+        RequestBody body = new MultipartBody.Builder()
+                .setType(MultipartBody.FORM)
+                .addFormDataPart("bundle", "weather-tool.zip", RequestBody.create(zipBytes, MediaType.parse("application/zip")))
+                .build();
+        return client.request("/api/plugins", req -> {
+            req.post(body);
+            req.header("Authorization", "Bearer " + token);
+        });
     }
 
     private static okhttp3.Response postBundle(io.javalin.testtools.HttpClient client, byte[] zipBytes, String cookieHeader) {

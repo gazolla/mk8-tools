@@ -24,6 +24,15 @@ public final class Models {
             Instant updatedAt
     ) {}
 
+    /** A publishing token as listed to its owner (never the token itself). */
+    public record ApiToken(
+            long id,
+            String name,
+            String prefix,
+            Instant createdAt,
+            Instant lastUsedAt
+    ) {}
+
     public record AuthorSummary(
             String username,
             String avatarUrl,

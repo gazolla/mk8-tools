@@ -8,6 +8,7 @@ import tools.mk8.model.Models.*;
 import tools.mk8.service.SessionService;
 
 import java.time.ZoneOffset;
+import java.util.List;
 import java.time.format.DateTimeFormatter;
 
 /**
@@ -488,6 +489,68 @@ Output: %s</code></pre>
         return layout(esc(d.id()) + " — mk8.tools", "/plugins", user, lang, body);
     }
 
+    /**
+     * The creator's publishing tokens: create one (shown once, right here), list and revoke. A token
+     * lets a script or an MK8 application (Kiwi: tool.registry.publish) publish as this creator.
+     */
+    public String renderTokens(SessionService.SessionUser user, String csrfToken, List<ApiToken> tokens, String newToken,
+                               String errorMessage, Lang lang) {
+        StringBuilder rows = new StringBuilder();
+        for (ApiToken tk : tokens) {
+            rows.append("<tr><td>").append(esc(tk.name())).append("</td><td><code>").append(esc(tk.prefix())).append("…</code></td><td>")
+                .append(DATE_FMT.format(tk.createdAt())).append("</td><td>")
+                .append(tk.lastUsedAt() == null ? t(lang, "never", "nunca") : DATE_FMT.format(tk.lastUsedAt()))
+                .append("</td><td><form action=\"/tokens/").append(tk.id()).append("/revoke\" method=\"POST\" style=\"margin:0;\">")
+                .append("<input type=\"hidden\" name=\"csrf_token\" value=\"").append(esc(csrfToken)).append("\">")
+                .append("<button class=\"btn\" type=\"submit\">").append(t(lang, "Revoke", "Revogar")).append("</button></form></td></tr>");
+        }
+        String list = tokens.isEmpty()
+                ? "<p class=\"hint\">" + t(lang, "No tokens yet.", "Nenhum token ainda.") + "</p>"
+                : "<div tabindex=\"0\" class=\"table-wrapper\"><table><thead><tr><th>" + t(lang, "Name", "Nome") + "</th><th>Token</th><th>"
+                  + t(lang, "Created", "Criado") + "</th><th>" + t(lang, "Last used", "Último uso") + "</th><th></th></tr></thead><tbody>"
+                  + rows + "</tbody></table></div>";
+        String created = newToken == null ? "" : """
+                <div class="card" role="status" aria-live="polite">
+                  <h2>%s</h2>
+                  <p>%s</p>
+                  <p><code id="new-token" style="user-select:all;word-break:break-all;">%s</code></p>
+                </div>
+                """.formatted(t(lang, "Your new token", "Seu novo token"),
+                t(lang, "Copy it now: it is shown only once. Give it to Kiwi when it asks for <code>MK8_TOOLS_TOKEN</code>; it goes to the vault.",
+                        "Copie agora: ele aparece só esta vez. Entregue ao Kiwi quando ele pedir o <code>MK8_TOOLS_TOKEN</code>; ele vai para o cofre."),
+                esc(newToken));
+        String error = errorMessage == null || errorMessage.isBlank() ? ""
+                : "<div class=\"alert\" role=\"alert\" aria-live=\"assertive\">" + esc(errorMessage) + "</div>";
+        String body = """
+                <article>
+                  <h1>%s</h1>
+                  <p class="lead">%s</p>
+                  %s
+                  %s
+                  <form class="form-stack" action="/tokens" method="POST">
+                    <input type="hidden" name="csrf_token" value="%s">
+                    <label for="token-name">%s</label>
+                    <input type="text" id="token-name" name="name" maxlength="60" placeholder="Kiwi" autocomplete="off">
+                    <div class="actions-row"><button class="btn btn-primary" type="submit">%s</button></div>
+                  </form>
+                  <h2>%s</h2>
+                  %s
+                  <p class="hint">%s</p>
+                </article>
+                """.formatted(
+                t(lang, "Publishing tokens", "Tokens de publicação"),
+                t(lang, "A token lets a script or an MK8 application (for example Kiwi) publish plugins as <strong>@" + esc(user.username()) + "</strong>, without your browser session. Only its fingerprint is stored here.",
+                        "Um token deixa um script ou uma aplicação MK8 (por exemplo, o Kiwi) publicar plugins como <strong>@" + esc(user.username()) + "</strong>, sem a sessão do navegador. Aqui fica guardada só a impressão digital dele."),
+                error, created, esc(csrfToken),
+                t(lang, "Name (where it will be used)", "Nome (onde ele será usado)"),
+                t(lang, "Create token", "Criar token"),
+                t(lang, "Your tokens", "Seus tokens"),
+                list,
+                t(lang, "Revoke a token you no longer use or that may have leaked: it stops working at once. Use: <code>Authorization: Bearer mk8_…</code> on <code>POST /api/plugins</code>.",
+                        "Revogue um token que você não usa mais ou que pode ter vazado: ele para de funcionar na hora. Uso: <code>Authorization: Bearer mk8_…</code> em <code>POST /api/plugins</code>."));
+        return layout(t(lang, "Tokens — mk8.tools", "Tokens — mk8.tools"), "/tokens", user, lang, body);
+    }
+
     public String renderPublish(SessionService.SessionUser user, String csrfToken, String errorMessage, boolean oauthConfigured, Lang lang) {
         String body;
         if (user == null) {
@@ -615,6 +678,7 @@ Output: %s</code></pre>
     private String layout(String title, String activePath, SessionService.SessionUser user, Lang lang, String mainContent) {
         String authItem = user != null
                 ? "<li><a href=\"/publish\"" + currentAttr(activePath, "/publish") + ">" + t(lang, "Publish", "Publicar") + "</a></li>"
+                  + "<li><a href=\"/tokens\"" + currentAttr(activePath, "/tokens") + ">" + t(lang, "Tokens", "Tokens") + "</a></li>"
                   + "<li><form action=\"/auth/logout\" method=\"POST\" style=\"margin:0;\">"
                   + "<input type=\"hidden\" name=\"csrf_token\" value=\"__MK8_LOGOUT_CSRF__\">"
                   + "<button class=\"nav-logout-btn\" type=\"submit\">"
