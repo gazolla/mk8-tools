@@ -18,7 +18,8 @@ public record AppConfig(
         String s3AccessKey,
         String s3SecretKey,
         String s3Region,
-        String localStorageDir
+        String localStorageDir,
+        String cloudflareAnalyticsToken
 ) {
     private static final SecureRandom RANDOM = new SecureRandom();
 
@@ -42,12 +43,18 @@ public record AppConfig(
         String s3SecretKey = firstNonBlank(env("BUCKET_SECRET_ACCESS_KEY", ""), env("S3_SECRET_ACCESS_KEY", ""), env("AWS_SECRET_ACCESS_KEY", ""));
         String s3Region = firstNonBlank(env("BUCKET_REGION", ""), env("S3_REGION", ""), env("AWS_REGION", ""), "us-east-1");
         String localStorageDir = env("LOCAL_STORAGE_DIR", "./storage");
+        String cloudflareAnalyticsToken = env("CLOUDFLARE_ANALYTICS_TOKEN", "");
 
         return new AppConfig(
                 port, baseUrl, databaseUrl, sessionSecret,
                 githubClientId, githubClientSecret,
-                s3Endpoint, s3Bucket, s3AccessKey, s3SecretKey, s3Region, localStorageDir
+                s3Endpoint, s3Bucket, s3AccessKey, s3SecretKey, s3Region, localStorageDir,
+                cloudflareAnalyticsToken
         );
+    }
+
+    public boolean hasCloudflareAnalytics() {
+        return cloudflareAnalyticsToken != null && !cloudflareAnalyticsToken.isBlank();
     }
 
     public boolean hasDatabase() {

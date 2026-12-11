@@ -65,7 +65,7 @@ public class PluginService {
         ));
     }
 
-    public Optional<DownloadBundle> download(String id, String version) {
+    public Optional<DownloadBundle> download(String id, String version, String country, String region, String clientType) {
         Optional<PluginDetail> detailOpt = repository.findPluginDetail(id, version);
         if (detailOpt.isEmpty()) {
             return Optional.empty();
@@ -76,8 +76,12 @@ public class PluginService {
         if (bytesOpt.isEmpty()) {
             return Optional.empty();
         }
-        repository.incrementDownloads(id);
+        repository.recordDownload(id, ver.version(), country, region, clientType);
         return Optional.of(new DownloadBundle(id, ver.version(), ver.sha256(), bytesOpt.get()));
+    }
+
+    public DownloadStats getStats(String pluginId) {
+        return repository.getStats(pluginId);
     }
 
     public PublishResult publish(long authorId, byte[] zipBytes, String repositoryUrl, String changelog) {

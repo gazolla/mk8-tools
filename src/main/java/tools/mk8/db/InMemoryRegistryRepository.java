@@ -34,10 +34,13 @@ public class InMemoryRegistryRepository implements RegistryRepository {
         }
     }
 
+    private record DownloadEvent(String pluginId, String version, String country, String clientType) {}
+
     private final AtomicLong creatorSeq = new AtomicLong(1);
     private final Map<Long, Creator> creatorsById = new ConcurrentHashMap<>();
     private final Map<Long, Long> creatorIdByGithubId = new ConcurrentHashMap<>();
     private final Map<String, StoredPlugin> plugins = new ConcurrentHashMap<>();
+    private final List<DownloadEvent> downloadEvents = Collections.synchronizedList(new ArrayList<>());
 
     @Override
     public boolean isHealthy() {
@@ -183,5 +186,37 @@ public class InMemoryRegistryRepository implements RegistryRepository {
         if (p != null) {
             p.downloads.incrementAndGet();
         }
+    }
+
+    @Override
+    public void recordDownload(String pluginId, String version, String country, String region, String clientType) {
+        incrementDownloads(pluginId);
+        downloadEvents.add(new DownloadEvent(
+                pluginId,
+                version,
+                country != null && !country.isBlank() ? country : "unknown",
+                clientType != null && !clientType.isBlank() ? clientType : "unknown"
+        ));
+    }
+
+    @Override
+    public DownloadStats getStats(String pluginId) {
+        long totalPlugins = pluginId == null ? plugins.size() : (plugins.containsKey(pluginId) ? 1 : 0);
+        long totalDownloads = plugins.values().stream()
+                .filter(p -> pluginId == null || pluginId.equals(p.id))
+                .mapToLong(p -> p.downloads.get())
+                .sum();
+
+        Map<String, Long> byCountry = new LinkedHashMap<>();
+        Map<String, Long> byClient = new LinkedHashMap<>();
+        synchronized (downloadEvents) {
+            for (DownloadEvent ev : downloadEvents) {
+                if (pluginId == null || pluginId.equals(ev.pluginId())) {
+                    byCountry.merge(ev.country(), 1L, Long::sum);
+                    byClient.merge(ev.clientType(), 1L, Long::sum);
+                }
+            }
+        }
+        return new DownloadStats(totalPlugins, totalDownloads, byCountry, byClient);
     }
 }

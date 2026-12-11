@@ -9,7 +9,9 @@ import java.sql.*;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -362,6 +364,82 @@ public class PostgresRegistryRepository implements RegistryRepository {
         } catch (SQLException e) {
             throw new IllegalStateException("Failed to increment downloads", e);
         }
+    }
+
+    @Override
+    public void recordDownload(String pluginId, String version, String country, String region, String clientType) {
+        String updateSql = "UPDATE plugins SET downloads = downloads + 1 WHERE id = ?";
+        String insertSql = "INSERT INTO plugin_downloads (plugin_id, version, country, region, client_type) VALUES (?, ?, ?, ?, ?)";
+        try (Connection conn = dataSource.getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                try (PreparedStatement ps = conn.prepareStatement(updateSql)) {
+                    ps.setString(1, pluginId);
+                    ps.executeUpdate();
+                }
+                try (PreparedStatement ps = conn.prepareStatement(insertSql)) {
+                    ps.setString(1, pluginId);
+                    ps.setString(2, version);
+                    ps.setString(3, country);
+                    ps.setString(4, region);
+                    ps.setString(5, clientType);
+                    ps.executeUpdate();
+                }
+                conn.commit();
+            } catch (Exception e) {
+                conn.rollback();
+                throw e;
+            } finally {
+                conn.setAutoCommit(true);
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Failed to record download", e);
+        }
+    }
+
+    @Override
+    public DownloadStats getStats(String pluginId) {
+        String totalsSql = pluginId == null
+                ? "SELECT COUNT(*), COALESCE(SUM(downloads), 0) FROM plugins"
+                : "SELECT COUNT(*), COALESCE(SUM(downloads), 0) FROM plugins WHERE id = ?";
+        String byCountrySql = pluginId == null
+                ? "SELECT COALESCE(country, 'unknown') AS k, COUNT(*) AS c FROM plugin_downloads GROUP BY k ORDER BY c DESC LIMIT 20"
+                : "SELECT COALESCE(country, 'unknown') AS k, COUNT(*) AS c FROM plugin_downloads WHERE plugin_id = ? GROUP BY k ORDER BY c DESC LIMIT 20";
+        String byClientSql = pluginId == null
+                ? "SELECT COALESCE(client_type, 'unknown') AS k, COUNT(*) AS c FROM plugin_downloads GROUP BY k ORDER BY c DESC LIMIT 10"
+                : "SELECT COALESCE(client_type, 'unknown') AS k, COUNT(*) AS c FROM plugin_downloads WHERE plugin_id = ? GROUP BY k ORDER BY c DESC LIMIT 10";
+
+        try (Connection conn = dataSource.getConnection()) {
+            long totalPlugins = 0;
+            long totalDownloads = 0;
+            try (PreparedStatement ps = conn.prepareStatement(totalsSql)) {
+                if (pluginId != null) ps.setString(1, pluginId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        totalPlugins = rs.getLong(1);
+                        totalDownloads = rs.getLong(2);
+                    }
+                }
+            }
+            Map<String, Long> byCountry = queryCounts(conn, byCountrySql, pluginId);
+            Map<String, Long> byClient = queryCounts(conn, byClientSql, pluginId);
+            return new DownloadStats(totalPlugins, totalDownloads, byCountry, byClient);
+        } catch (SQLException e) {
+            throw new IllegalStateException("Failed to fetch download stats", e);
+        }
+    }
+
+    private static Map<String, Long> queryCounts(Connection conn, String sql, String pluginId) throws SQLException {
+        Map<String, Long> out = new LinkedHashMap<>();
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            if (pluginId != null) ps.setString(1, pluginId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    out.put(rs.getString("k"), rs.getLong("c"));
+                }
+            }
+        }
+        return out;
     }
 
     private static Creator mapCreator(ResultSet rs) throws SQLException {

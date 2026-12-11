@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Domain records for mk8-tools registry.
@@ -72,6 +73,13 @@ public final class Models {
             long total,
             int page,
             int limit
+    ) {}
+
+    public record DownloadStats(
+            long totalPlugins,
+            long totalDownloads,
+            Map<String, Long> byCountry,
+            Map<String, Long> byClient
     ) {}
 
     public record PluginFilter(

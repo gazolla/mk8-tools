@@ -34,7 +34,7 @@ class ApiIntegrationTest {
     private AppConfig testConfig() {
         return new AppConfig(
                 0, "http://localhost:8080", "", secret,
-                "cid", "csec", "", "", "", "", "us-east-1", tempDir.toString()
+                "cid", "csec", "", "", "", "", "us-east-1", tempDir.toString(), ""
         );
     }
 
@@ -193,8 +193,12 @@ class ApiIntegrationTest {
                 assertEquals(expectedSha, json.get("version").get("sha256").asText());
             }
 
-            // Download API + checksum header + download counter increment
-            try (var res = client.get("/api/plugins/weather-tool/download")) {
+            // Download API + checksum header + download counter & region/client analytics
+            try (var res = client.request("/api/plugins/weather-tool/download", req -> {
+                req.get();
+                req.header("CF-IPCountry", "BR");
+                req.header("User-Agent", "Kiwi/1.0");
+            })) {
                 assertEquals(200, res.code());
                 assertEquals("application/zip", res.header("Content-Type"));
                 assertEquals(expectedSha, res.header("X-Checksum-Sha256"));
@@ -204,6 +208,21 @@ class ApiIntegrationTest {
             try (var res = client.get("/api/plugins/weather-tool")) {
                 JsonNode json = mapper.readTree(res.body().string());
                 assertEquals(1, json.get("downloads").asLong());
+            }
+
+            try (var res = client.get("/api/plugins/weather-tool/stats")) {
+                assertEquals(200, res.code());
+                JsonNode json = mapper.readTree(res.body().string());
+                assertEquals(1, json.get("totalDownloads").asLong());
+                assertEquals(1, json.get("byCountry").get("BR").asLong());
+                assertEquals(1, json.get("byClient").get("Kiwi").asLong());
+            }
+
+            try (var res = client.get("/api/stats")) {
+                assertEquals(200, res.code());
+                JsonNode json = mapper.readTree(res.body().string());
+                assertEquals(1, json.get("totalPlugins").asLong());
+                assertEquals(1, json.get("totalDownloads").asLong());
             }
 
             // Detail HTML page escapes raw <script> in README

@@ -114,12 +114,14 @@ public class App {
             ctx.header("X-Frame-Options", "DENY");
             ctx.header("Referrer-Policy", "strict-origin-when-cross-origin");
             ctx.header("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+            String cfScript = config.hasCloudflareAnalytics() ? " https://static.cloudflareinsights.com" : "";
+            String cfConnect = config.hasCloudflareAnalytics() ? " https://cloudflareinsights.com" : "";
             ctx.header("Content-Security-Policy",
                     "default-src 'self'; "
                     + "img-src 'self' https://avatars.githubusercontent.com data:; "
                     + "style-src 'self' 'unsafe-inline'; "
-                    + "script-src 'self' 'nonce-" + nonce + "' https://unpkg.com; "
-                    + "connect-src 'self'; "
+                    + "script-src 'self' 'nonce-" + nonce + "' https://unpkg.com" + cfScript + "; "
+                    + "connect-src 'self'" + cfConnect + "; "
                     + "frame-ancestors 'none'; "
                     + "base-uri 'self'; "
                     + "form-action 'self' https://github.com");

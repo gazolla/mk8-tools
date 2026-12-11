@@ -43,4 +43,10 @@ public interface RegistryRepository {
     );
 
     void incrementDownloads(String pluginId);
+
+    default void recordDownload(String pluginId, String version, String country, String region, String clientType) {
+        incrementDownloads(pluginId);
+    }
+
+    DownloadStats getStats(String pluginId);
 }

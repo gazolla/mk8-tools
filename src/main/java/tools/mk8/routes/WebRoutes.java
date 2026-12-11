@@ -210,9 +210,14 @@ public class WebRoutes {
     private void sendHtml(Context ctx, SessionService.SessionUser user, String html) {
         String nonce = ctx.attribute("cspNonce");
         String csrf = user != null ? sessionService.createCsrfToken(user.creatorId()) : "";
+        String cfTag = config.hasCloudflareAnalytics()
+                ? "<script defer src=\"https://static.cloudflareinsights.com/beacon.min.js\" data-cf-beacon='{\"token\":\""
+                  + HtmlRenderer.esc(config.cloudflareAnalyticsToken()) + "\"}'></script>"
+                : "";
         String rendered = html
                 .replace("__MK8_NONCE__", HtmlRenderer.esc(nonce != null ? nonce : ""))
-                .replace("__MK8_LOGOUT_CSRF__", HtmlRenderer.esc(csrf));
+                .replace("__MK8_LOGOUT_CSRF__", HtmlRenderer.esc(csrf))
+                .replace("__MK8_CF_ANALYTICS__", cfTag);
         ctx.html(rendered);
     }
 

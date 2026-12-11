@@ -684,6 +684,7 @@ Output: %s</code></pre>
                   </footer>
 
                   <script src="/js/app.js" defer></script>
+                  __MK8_CF_ANALYTICS__
                 </body>
                 </html>
                 """.formatted(
@@ -1037,7 +1038,8 @@ Output: %s</code></pre>
                   <ul>
                     <li><strong>Public visitors:</strong> standard HTTP request metadata (IP address, user-agent, requested path) processed in server and edge logs for security and reliability. We do not run third-party advertising trackers.</li>
                     <li><strong>GitHub OAuth creators:</strong> when you sign in with GitHub to publish plugins, we store your public GitHub profile fields (<code>github_id</code>, <code>username</code>, <code>display_name</code>, <code>avatar_url</code>, <code>profile_url</code>) in PostgreSQL to attribute plugin authorship.</li>
-                    <li><strong>Published bundles:</strong> uploaded <code>.zip</code> packages, manifests, and download counters are stored in PostgreSQL and S3-compatible object storage and served publicly.</li>
+                    <li><strong>Published bundles &amp; download metrics:</strong> uploaded <code>.zip</code> packages and manifests are stored in PostgreSQL and S3-compatible object storage. When a bundle is downloaded, we record aggregate counts along with plugin ID, version, country/region (from edge headers), and summarized client type (e.g. Kiwi, curl, Browser) without storing raw IP addresses.</li>
+                    <li><strong>Site usage analytics:</strong> we may use cookieless Cloudflare Web Analytics to measure aggregate page views and performance without cross-site tracking or advertising cookies.</li>
                   </ul>
 
                   <h2>2. Cookies &amp; Local Storage</h2>
@@ -1077,7 +1079,8 @@ Output: %s</code></pre>
                   <ul>
                     <li><strong>Visitantes públicos:</strong> metadados padrão de requisição HTTP (endereço IP, user-agent, rota acessada) processados em logs de servidor e borda para segurança e operação. Não utilizamos rastreadores de publicidade.</li>
                     <li><strong>Criadores via GitHub OAuth:</strong> ao entrar com GitHub para publicar plugins, armazenamos apenas dados públicos do seu perfil (<code>github_id</code>, <code>username</code>, <code>display_name</code>, <code>avatar_url</code>, <code>profile_url</code>) no PostgreSQL para atribuir autoria aos plugins.</li>
-                    <li><strong>Pacotes publicados:</strong> arquivos <code>.zip</code> enviados, manifestos e contadores de download são armazenados no PostgreSQL e em storage S3 e disponibilizados publicamente.</li>
+                    <li><strong>Pacotes publicados &amp; métricas de download:</strong> arquivos <code>.zip</code> e manifestos são armazenados no PostgreSQL e em storage S3. Ao baixar um pacote, registramos contagens agregadas com ID do plugin, versão, país/região (via headers de borda) e tipo de cliente resumido (ex.: Kiwi, curl, Browser), sem armazenar o endereço IP completo.</li>
+                    <li><strong>Analytics de uso do site:</strong> podemos utilizar Cloudflare Web Analytics (sem cookies) para medir visualizações agregadas e desempenho, sem rastreamento publicitário.</li>
                   </ul>
 
                   <h2>2. Cookies &amp; Armazenamento Local</h2>
