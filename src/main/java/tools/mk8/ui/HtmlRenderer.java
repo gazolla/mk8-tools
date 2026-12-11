@@ -793,8 +793,11 @@ Output: %s</code></pre>
                      `{ "plugins": ["<system-plugin-id>"], "capabilities": ["<capability-name>"] }`
                    - `secrets` (optional): declare keys/prompts only, NEVER literal secret values
                 2. Implementation:
-                   - For `tool` or `system`: `<MainClass>.java` referenced in `launch.command`, extending `PluginBase` via `//SOURCES`
-                   - For `agent`: `persona.md` (required) + optional prompt/ref `.md` files
+                   - For `tool` or `system`: `<MainClass>.java` referenced in `launch.command`:
+                     - Kernel SDK `//SOURCES`: `../../../../kernel/KernelEvent.java`, `../../../../kernel/PluginBase.java`, `../../../../kernel/PluginConfig.java`, `../../../../kernel/Log.java`
+                     - Kiwi helpers `//SOURCES` (when needed): `../../helpers/KernelClient.java` (call other capabilities), `../../helpers/SecretClient.java` (read vault secrets), `../../helpers/Net.java` (SSRF-safe HTTP), `../../helpers/Workspace.java` (workspace files)
+                     - Invoke/reply contract: receive `{ "name": "<cap>", "input": {...} }`, reply **once** preserving `correlationId` with `capability.result` (`{"result": ...}`) or `capability.error` (`{"reason": "..."}`)
+                   - For `agent`: `persona.md` (required) + optional prompt/ref `.md` files (no Java of its own)
                 3. `README.md` (REQUIRED, in English):
                    - Clear overview, capabilities table, required env/secrets, companion `requires` plugins (if any), and usage examples
                 4. `regression.json` (optional, recommended for `tool`)
