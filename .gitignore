@@ -1,5 +1,5 @@
-target/
-storage/
+/target/
+/storage/
 dependency-reduced-pom.xml
 .env
 *.log
