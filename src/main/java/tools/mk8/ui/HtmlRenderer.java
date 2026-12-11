@@ -641,7 +641,6 @@ Output: %s</code></pre>
                             <li><a href="/"%s>%s</a></li>
                             <li><a href="/install"%s>%s</a></li>
                             <li><a href="/plugins"%s>Plugins</a></li>
-                            <li><a href="/docs"%s>Docs</a></li>
                             <li><a href="/about"%s>%s</a></li>
                             %s
                           </ul>
@@ -663,7 +662,7 @@ Output: %s</code></pre>
                   <footer class="site-footer">
                     <div class="container footer-inner">
                       <span>%s</span>
-                      <span><a href="/api/health">API Health</a> · <a href="/api/plugins">API JSON</a></span>
+                      <span><a href="/docs">%s</a> · <a href="/api/health">API Health</a> · <a href="/api/plugins">API JSON</a></span>
                     </div>
                   </footer>
 
@@ -677,14 +676,14 @@ Output: %s</code></pre>
                 currentAttr(activePath, "/"), t(lang, "Home", "Início"),
                 currentAttr(activePath, "/install"), t(lang, "Install", "Instalar"),
                 currentAttr(activePath, "/plugins"),
-                currentAttr(activePath, "/docs"),
                 currentAttr(activePath, "/about"), t(lang, "About", "Sobre"),
                 authItem,
                 langSwitch,
                 t(lang, "Toggle light/dark theme", "Alternar tema claro/escuro"),
                 t(lang, "Toggle theme", "Alternar tema"),
                 mainContent,
-                t(lang, "mk8.tools — Official Plugin Registry for MK8 &amp; Kiwi", "mk8.tools — Plugin Registry oficial do ecossistema MK8 &amp; Kiwi")
+                t(lang, "mk8.tools — Official Plugin Registry for MK8 &amp; Kiwi", "mk8.tools — Plugin Registry oficial do ecossistema MK8 &amp; Kiwi"),
+                t(lang, "Architecture", "Arquitetura")
         );
     }
 
