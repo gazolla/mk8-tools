@@ -1031,7 +1031,7 @@ Output: %s</code></pre>
                   <h1>Privacy Policy</h1>
                   <p class="hint">Last updated: December 11, 2026</p>
                   <p class="lead">
-                    This Privacy Policy describes the minimal data processed by <strong>mk8.tools</strong>.
+                    This Privacy Policy describes the minimal data processed by <strong>mk8.tools</strong>, and, in section 5, how <strong>Kiwi</strong> handles Google user data.
                   </p>
 
                   <h2>1. Data We Collect</h2>
@@ -1062,6 +1062,32 @@ Output: %s</code></pre>
                     To request removal of a published plugin or your creator profile data, open an issue on
                     <a href="https://github.com/gazolla/mk8-tools/issues" rel="noopener noreferrer">github.com/gazolla/mk8-tools</a>.
                   </p>
+
+                  <h2 id="kiwi-google">5. Kiwi and Google User Data</h2>
+                  <p>
+                    <strong>Kiwi</strong> is open-source software that each person runs on their own computer. Its optional
+                    <strong>Google Calendar</strong> plugin asks for access to the scope
+                    <code>https://www.googleapis.com/auth/calendar</code> only after you start the connection yourself.
+                  </p>
+                  <ul>
+                    <li><strong>What it accesses:</strong> your calendars and their events (titles, times, places, guests, Meet links, your answers to invitations), and the free/busy times of the people you ask it to schedule with.</li>
+                    <li><strong>How it uses it:</strong> only for the features you ask for: showing your agenda, creating, changing or deleting events, answering invitations, finding free time, and the reminders and morning agenda you can turn off.</li>
+                    <li><strong>Where it is kept:</strong> on your own computer only. The Google authorization (refresh token) is kept in Kiwi's local vault, encrypted with AES-256-GCM. Events are held in memory for a few minutes. A local file keeps your plugin settings and the event IDs and start times already reminded, so a reminder is not repeated after a restart; entries older than two days are dropped. <strong>Nothing is sent to mk8.tools or to the developer.</strong></li>
+                    <li><strong>Who else sees it:</strong> to answer a request, Kiwi sends the parts of the calendar data that are needed to the AI model provider <em>you</em> configured (for example OpenRouter), and the answer is delivered to the chat channels <em>you</em> connected (for example Telegram). Kiwi does not use Google user data to develop, improve or train AI models. Choose a provider whose terms do not train on API data.</li>
+                    <li><strong>Never:</strong> sold, used for advertising, or used to determine credit-worthiness or for lending purposes. No person reads it.</li>
+                    <li><strong>Revoking and deleting:</strong> tell Kiwi "disconnect Google Calendar" (the authorization is revoked at Google and forgotten), or remove Kiwi at <a href="https://myaccount.google.com/permissions" rel="noopener noreferrer">myaccount.google.com/permissions</a>. Deleting Kiwi's data folder and vault removes everything it kept.</li>
+                  </ul>
+                  <p>
+                    Kiwi's use and transfer of information received from Google APIs to any other app will adhere to the
+                    <a href="https://developers.google.com/terms/api-services-user-data-policy" rel="noopener noreferrer">Google API Services User Data Policy</a>,
+                    including the Limited Use requirements.
+                  </p>
+
+                  <h2>6. Contact</h2>
+                  <p>
+                    Questions about this policy: open an issue on
+                    <a href="https://github.com/gazolla/mk8-tools/issues" rel="noopener noreferrer">github.com/gazolla/mk8-tools</a>.
+                  </p>
                 </article>
                 """;
     }
@@ -1072,7 +1098,7 @@ Output: %s</code></pre>
                   <h1>Política de Privacidade</h1>
                   <p class="hint">Última atualização: 11 de dezembro de 2026</p>
                   <p class="lead">
-                    Esta Política de Privacidade descreve os dados mínimos tratados pelo <strong>mk8.tools</strong>.
+                    Esta Política de Privacidade descreve os dados mínimos tratados pelo <strong>mk8.tools</strong> e, na seção 5, como o <strong>Kiwi</strong> trata os dados do Google.
                   </p>
 
                   <h2>1. Dados Coletados</h2>
@@ -1101,6 +1127,32 @@ Output: %s</code></pre>
                   <h2>4. Remoção de Dados</h2>
                   <p>
                     Para solicitar a remoção de um plugin publicado ou dos dados do seu perfil de criador, abra uma issue em
+                    <a href="https://github.com/gazolla/mk8-tools/issues" rel="noopener noreferrer">github.com/gazolla/mk8-tools</a>.
+                  </p>
+
+                  <h2 id="kiwi-google">5. Kiwi e os Dados do Google</h2>
+                  <p>
+                    O <strong>Kiwi</strong> é um software de código aberto que cada pessoa roda no próprio computador. O plugin opcional
+                    do <strong>Google Agenda</strong> pede acesso ao escopo <code>https://www.googleapis.com/auth/calendar</code> somente
+                    depois que você mesmo inicia a conexão.
+                  </p>
+                  <ul>
+                    <li><strong>O que acessa:</strong> suas agendas e eventos (títulos, horários, locais, convidados, links do Meet, suas respostas a convites) e os horários livres/ocupados das pessoas com quem você pede para marcar.</li>
+                    <li><strong>Como usa:</strong> apenas para as funções que você pede: mostrar a agenda, criar, alterar ou apagar eventos, responder convites, achar horários livres, e os lembretes e a agenda da manhã, que podem ser desligados.</li>
+                    <li><strong>Onde fica:</strong> somente no seu computador. A autorização do Google (refresh token) fica no cofre local do Kiwi, criptografada com AES-256-GCM. Os eventos ficam alguns minutos na memória. Um arquivo local guarda as configurações do plugin e os IDs e horários dos eventos já lembrados, para não repetir um aviso após reiniciar; registros com mais de dois dias são apagados. <strong>Nada é enviado ao mk8.tools nem ao desenvolvedor.</strong></li>
+                    <li><strong>Quem mais vê:</strong> para responder um pedido, o Kiwi envia as partes necessárias da agenda ao provedor de modelo de IA que <em>você</em> configurou (por exemplo, OpenRouter), e a resposta chega aos canais de conversa que <em>você</em> conectou (por exemplo, Telegram). O Kiwi não usa dados do Google para desenvolver, melhorar ou treinar modelos de IA. Prefira um provedor cujos termos não treinem com dados da API.</li>
+                    <li><strong>Nunca:</strong> vendidos, usados para publicidade ou para avaliar crédito ou concessão de empréstimos. Nenhuma pessoa os lê.</li>
+                    <li><strong>Revogar e apagar:</strong> diga ao Kiwi "desconectar o Google Calendar" (a autorização é revogada no Google e esquecida), ou remova o Kiwi em <a href="https://myaccount.google.com/permissions" rel="noopener noreferrer">myaccount.google.com/permissions</a>. Apagar a pasta de dados e o cofre do Kiwi remove tudo o que ele guardou.</li>
+                  </ul>
+                  <p>
+                    O uso e a transferência, pelo Kiwi, de informações recebidas das APIs do Google para qualquer outro app seguirão a
+                    <a href="https://developers.google.com/terms/api-services-user-data-policy" rel="noopener noreferrer">Política de Dados do Usuário dos Serviços de API do Google</a>,
+                    incluindo os requisitos de Uso Limitado.
+                  </p>
+
+                  <h2>6. Contato</h2>
+                  <p>
+                    Dúvidas sobre esta política: abra uma issue em
                     <a href="https://github.com/gazolla/mk8-tools/issues" rel="noopener noreferrer">github.com/gazolla/mk8-tools</a>.
                   </p>
                 </article>
