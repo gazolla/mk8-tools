@@ -149,6 +149,21 @@ public class HtmlRenderer {
         return layout(t(lang, "Architecture & Docs — mk8.tools", "Arquitetura & Docs — mk8.tools"), "/docs", user, lang, body);
     }
 
+    public String renderTerms(SessionService.SessionUser user, Lang lang) {
+        String body = lang == Lang.PT ? termsPt() : termsEn();
+        return layout(t(lang, "Terms of Use — mk8.tools", "Termos de Uso — mk8.tools"), "/terms", user, lang, body);
+    }
+
+    public String renderPrivacy(SessionService.SessionUser user, Lang lang) {
+        String body = lang == Lang.PT ? privacyPt() : privacyEn();
+        return layout(t(lang, "Privacy Policy — mk8.tools", "Política de Privacidade — mk8.tools"), "/privacy", user, lang, body);
+    }
+
+    public String renderSecurity(SessionService.SessionUser user, Lang lang) {
+        String body = lang == Lang.PT ? securityPt() : securityEn();
+        return layout(t(lang, "Security & Takedown — mk8.tools", "Segurança & Remoção — mk8.tools"), "/security", user, lang, body);
+    }
+
     public record AboutProfile(
             String login,
             String name,
@@ -662,7 +677,7 @@ Output: %s</code></pre>
                   <footer class="site-footer">
                     <div class="container footer-inner">
                       <span>%s</span>
-                      <span><a href="/docs">%s</a> · <a href="/api/health">API Health</a> · <a href="/api/plugins">API JSON</a></span>
+                      <span><a href="/docs">%s</a> · <a href="/terms">%s</a> · <a href="/privacy">%s</a> · <a href="/security">%s</a> · <a href="/api/health">API Health</a></span>
                     </div>
                   </footer>
 
@@ -683,7 +698,10 @@ Output: %s</code></pre>
                 t(lang, "Toggle theme", "Alternar tema"),
                 mainContent,
                 t(lang, "mk8.tools — Official Plugin Registry for MK8 &amp; Kiwi", "mk8.tools — Plugin Registry oficial do ecossistema MK8 &amp; Kiwi"),
-                t(lang, "Architecture", "Arquitetura")
+                t(lang, "Architecture", "Arquitetura"),
+                t(lang, "Terms", "Termos"),
+                t(lang, "Privacy", "Privacidade"),
+                t(lang, "Security", "Segurança")
         );
     }
 
@@ -896,6 +914,258 @@ Output: %s</code></pre>
                   `Compress-Archive -Path .\\<plugin-id>\\* -DestinationPath .\\<plugin-id>-<version>.zip -Force`
                 - Publish at https://mk8.tools/publish
                 """.stripTrailing();
+    }
+
+    private static String termsEn() {
+        return """
+                <article>
+                  <h1>Terms of Use &amp; Disclaimer of Liability</h1>
+                  <p class="hint">Last updated: December 11, 2026</p>
+                  <p class="lead">
+                    By accessing or using <strong>mk8.tools</strong>, its API, installer scripts, or any plugin hosted in this registry,
+                    you agree to these Terms of Use.
+                  </p>
+
+                  <h2>1. Service Provided "As Is"</h2>
+                  <p>
+                    The <strong>mk8.tools</strong> portal, API, MK8 software, and Kiwi software are provided strictly
+                    <strong>"AS IS"</strong> and <strong>"AS AVAILABLE"</strong>, without warranties of any kind, express or implied,
+                    including merchantability, fitness for a particular purpose, availability, accuracy, or non-infringement.
+                  </p>
+
+                  <h2>2. Third-Party Plugins &amp; Zero Endorsement</h2>
+                  <p>
+                    Plugins listed in the registry are created, uploaded, and maintained by independent third-party developers
+                    (identified by their GitHub username). Automated upload checks (manifest validation, Zip Slip/Zip Bomb limits,
+                    file extension filters, basic secret-pattern scanning, and SHA-256 hashing) are purely structural filters and
+                    <strong>do not constitute a security audit, code review, certification, or endorsement</strong>.
+                  </p>
+
+                  <h2>3. Assumption of Risk</h2>
+                  <p>
+                    Downloading, inspecting, compiling, or executing any plugin, script, or software obtained through
+                    <code>mk8.tools</code> is done <strong>entirely at your own risk</strong>. You are solely responsible for:
+                  </p>
+                  <ul>
+                    <li>Reviewing plugin source code, permissions, and declared secrets before execution.</li>
+                    <li>Securing your local environment, API keys, credentials, and network access.</li>
+                    <li>Complying with all third-party LLM provider terms, quotas, and billing.</li>
+                  </ul>
+
+                  <h2>4. Limitation of Liability</h2>
+                  <p>
+                    To the maximum extent permitted by applicable law, the creator, maintainers, and contributors of
+                    <strong>mk8.tools</strong>, <strong>MK8</strong>, and <strong>Kiwi</strong> shall not be liable for any direct,
+                    indirect, incidental, special, consequential, or exemplary damages — including loss of data, profits,
+                    credentials, or system downtime — arising from your use of or inability to use the service or any plugin.
+                  </p>
+
+                  <h2>5. Acceptable Use &amp; Removal</h2>
+                  <p>
+                    You may not upload malware, obfuscated/compiled binaries, stolen secrets, or unlawful content.
+                    Maintainers reserve the right to remove any plugin, version, or account access at any time without prior notice.
+                  </p>
+                </article>
+                """;
+    }
+
+    private static String termsPt() {
+        return """
+                <article>
+                  <h1>Termos de Uso &amp; Isenção de Responsabilidade</h1>
+                  <p class="hint">Última atualização: 11 de dezembro de 2026</p>
+                  <p class="lead">
+                    Ao acessar ou utilizar o <strong>mk8.tools</strong>, sua API, scripts de instalação ou qualquer plugin publicado
+                    neste registry, você concorda com estes Termos de Uso.
+                  </p>
+
+                  <h2>1. Serviço Fornecido "No Estado em que se Encontra"</h2>
+                  <p>
+                    O portal <strong>mk8.tools</strong>, sua API, o software MK8 e a aplicação Kiwi são fornecidos estritamente
+                    <strong>"COMO ESTÃO" (AS IS)</strong> e <strong>"CONFORME DISPONÍVEIS" (AS AVAILABLE)</strong>, sem garantias
+                    de qualquer tipo, expressas ou implícitas, incluindo adequação a um propósito específico, disponibilidade ou ausência de falhas.
+                  </p>
+
+                  <h2>2. Plugins de Terceiros &amp; Ausência de Endosso</h2>
+                  <p>
+                    Os plugins listados no registry são criados, enviados e mantidos por desenvolvedores terceiros independentes
+                    (identificados pelo usuário do GitHub). As verificações automáticas no upload (validação de manifesto, limites
+                    anti-Zip Slip/Zip Bomb, bloqueio de binários, busca básica por segredos literais e cálculo de SHA-256) são
+                    apenas filtros estruturais e <strong>não constituem auditoria de segurança, revisão de código ou certificação</strong>.
+                  </p>
+
+                  <h2>3. Assunção Integral de Risco</h2>
+                  <p>
+                    Baixar, compilar ou executar qualquer plugin, script ou software obtido por meio do <code>mk8.tools</code> é feito
+                    <strong>inteiramente por sua conta e risco</strong>. Você é o único responsável por:
+                  </p>
+                  <ul>
+                    <li>Revisar o código-fonte, permissões e segredos declarados antes de executar qualquer plugin.</li>
+                    <li>Proteger seu ambiente local, chaves de API, credenciais e rede.</li>
+                    <li>Cumprir os termos, limites e cobranças de provedores externos de LLM utilizados.</li>
+                  </ul>
+
+                  <h2>4. Limitação Total de Responsabilidade</h2>
+                  <p>
+                    Na máxima extensão permitida pela legislação aplicável, o criador, mantenedores e colaboradores do
+                    <strong>mk8.tools</strong>, <strong>MK8</strong> e <strong>Kiwi</strong> não se responsabilizam por quaisquer danos
+                    diretos, indiretos, incidentais, especiais ou consequenciais — incluindo perda de dados, lucros, credenciais ou
+                    indisponibilidade — decorrentes do uso ou da impossibilidade de uso do site, da API ou de qualquer plugin.
+                  </p>
+
+                  <h2>5. Uso Aceitável &amp; Remoção</h2>
+                  <p>
+                    É proibido publicar malware, binários compilados/ofuscados, segredos vazados ou conteúdo ilícito. Os mantenedores
+                    reservam-se o direito de remover qualquer plugin, versão ou acesso a qualquer momento, sem aviso prévio.
+                  </p>
+                </article>
+                """;
+    }
+
+    private static String privacyEn() {
+        return """
+                <article>
+                  <h1>Privacy Policy</h1>
+                  <p class="hint">Last updated: December 11, 2026</p>
+                  <p class="lead">
+                    This Privacy Policy describes the minimal data processed by <strong>mk8.tools</strong>.
+                  </p>
+
+                  <h2>1. Data We Collect</h2>
+                  <ul>
+                    <li><strong>Public visitors:</strong> standard HTTP request metadata (IP address, user-agent, requested path) processed in server and edge logs for security and reliability. We do not run third-party advertising trackers.</li>
+                    <li><strong>GitHub OAuth creators:</strong> when you sign in with GitHub to publish plugins, we store your public GitHub profile fields (<code>github_id</code>, <code>username</code>, <code>display_name</code>, <code>avatar_url</code>, <code>profile_url</code>) in PostgreSQL to attribute plugin authorship.</li>
+                    <li><strong>Published bundles:</strong> uploaded <code>.zip</code> packages, manifests, and download counters are stored in PostgreSQL and S3-compatible object storage and served publicly.</li>
+                  </ul>
+
+                  <h2>2. Cookies &amp; Local Storage</h2>
+                  <p>We use only strictly functional cookies and browser storage:</p>
+                  <ul>
+                    <li><code>mk8_session</code> (<code>HttpOnly</code>, <code>SameSite=Lax</code>): signed session token for authenticated creators.</li>
+                    <li><code>mk8_oauth_state</code> (<code>HttpOnly</code>): short-lived CSRF protection during GitHub OAuth login.</li>
+                    <li><code>mk8_lang</code>: selected interface language (<code>en</code> or <code>pt</code>).</li>
+                    <li><code>localStorage["color-scheme"]</code>: optional light/dark theme preference stored only in your browser.</li>
+                  </ul>
+
+                  <h2>3. Infrastructure Providers</h2>
+                  <p>
+                    The service runs on <strong>Railway</strong> (compute, PostgreSQL, S3-compatible Bucket), uses <strong>Cloudflare</strong>
+                    for DNS, and authenticates creators via <strong>GitHub OAuth</strong>.
+                  </p>
+
+                  <h2>4. Data Removal</h2>
+                  <p>
+                    To request removal of a published plugin or your creator profile data, open an issue on
+                    <a href="https://github.com/gazolla/mk8-tools/issues" rel="noopener noreferrer">github.com/gazolla/mk8-tools</a>.
+                  </p>
+                </article>
+                """;
+    }
+
+    private static String privacyPt() {
+        return """
+                <article>
+                  <h1>Política de Privacidade</h1>
+                  <p class="hint">Última atualização: 11 de dezembro de 2026</p>
+                  <p class="lead">
+                    Esta Política de Privacidade descreve os dados mínimos tratados pelo <strong>mk8.tools</strong>.
+                  </p>
+
+                  <h2>1. Dados Coletados</h2>
+                  <ul>
+                    <li><strong>Visitantes públicos:</strong> metadados padrão de requisição HTTP (endereço IP, user-agent, rota acessada) processados em logs de servidor e borda para segurança e operação. Não utilizamos rastreadores de publicidade.</li>
+                    <li><strong>Criadores via GitHub OAuth:</strong> ao entrar com GitHub para publicar plugins, armazenamos apenas dados públicos do seu perfil (<code>github_id</code>, <code>username</code>, <code>display_name</code>, <code>avatar_url</code>, <code>profile_url</code>) no PostgreSQL para atribuir autoria aos plugins.</li>
+                    <li><strong>Pacotes publicados:</strong> arquivos <code>.zip</code> enviados, manifestos e contadores de download são armazenados no PostgreSQL e em storage S3 e disponibilizados publicamente.</li>
+                  </ul>
+
+                  <h2>2. Cookies &amp; Armazenamento Local</h2>
+                  <p>Utilizamos exclusivamente cookies e armazenamento estritamente funcionais:</p>
+                  <ul>
+                    <li><code>mk8_session</code> (<code>HttpOnly</code>, <code>SameSite=Lax</code>): token de sessão assinado para criadores autenticados.</li>
+                    <li><code>mk8_oauth_state</code> (<code>HttpOnly</code>): proteção CSRF temporária durante o login GitHub OAuth.</li>
+                    <li><code>mk8_lang</code>: preferência de idioma da interface (<code>en</code> ou <code>pt</code>).</li>
+                    <li><code>localStorage["color-scheme"]</code>: preferência opcional de tema claro/escuro salva apenas no seu navegador.</li>
+                  </ul>
+
+                  <h2>3. Provedores de Infraestrutura</h2>
+                  <p>
+                    O serviço opera no <strong>Railway</strong> (aplicação, PostgreSQL e Bucket S3), utiliza <strong>Cloudflare</strong> para DNS
+                    e autentica criadores via <strong>GitHub OAuth</strong>.
+                  </p>
+
+                  <h2>4. Remoção de Dados</h2>
+                  <p>
+                    Para solicitar a remoção de um plugin publicado ou dos dados do seu perfil de criador, abra uma issue em
+                    <a href="https://github.com/gazolla/mk8-tools/issues" rel="noopener noreferrer">github.com/gazolla/mk8-tools</a>.
+                  </p>
+                </article>
+                """;
+    }
+
+    private static String securityEn() {
+        return """
+                <article>
+                  <h1>Security &amp; Responsible Disclosure</h1>
+                  <p class="lead">
+                    How <strong>mk8.tools</strong> filters uploaded bundles and how to report malicious plugins or vulnerabilities.
+                  </p>
+
+                  <h2>1. Automated Bundle Checks</h2>
+                  <ul>
+                    <li>Maximum 5 MB compressed size, 20 MB uncompressed limit, and 200 entries (anti-Zip Bomb).</li>
+                    <li>Path normalization rejecting directory traversal (<code>..</code>, absolute paths, drive letters).</li>
+                    <li>Rejection of hidden files (<code>.env</code>, <code>.git</code>) and compiled/binary artifacts (<code>.class</code>, <code>.jar</code>, <code>.db</code>, <code>.key</code>).</li>
+                    <li>Basic pattern scan against accidental literal API keys and private keys.</li>
+                    <li>SHA-256 checksum calculation (<code>X-Checksum-Sha256</code>) for download verification.</li>
+                  </ul>
+
+                  <h2>2. Scope &amp; Limitations</h2>
+                  <p>
+                    Automated checks do not replace manual code review. Always inspect plugin source code before running it,
+                    and rely on Kiwi's local isolation (<code>PluginInstallerTool</code> smoke gate and explicit owner approvals).
+                  </p>
+
+                  <h2>3. Reporting Issues or Malicious Plugins</h2>
+                  <p>
+                    To report a security issue or a malicious bundle, please open a report at
+                    <a href="https://github.com/gazolla/mk8-tools/security" rel="noopener noreferrer">github.com/gazolla/mk8-tools/security</a>
+                    or <a href="https://github.com/gazolla/mk8-tools/issues" rel="noopener noreferrer">GitHub Issues</a>.
+                  </p>
+                </article>
+                """;
+    }
+
+    private static String securityPt() {
+        return """
+                <article>
+                  <h1>Segurança &amp; Divulgação Responsável</h1>
+                  <p class="lead">
+                    Como o <strong>mk8.tools</strong> filtra pacotes enviados e como reportar plugins maliciosos ou vulnerabilidades.
+                  </p>
+
+                  <h2>1. Verificações Automáticas no Upload</h2>
+                  <ul>
+                    <li>Limite de 5 MB comprimido, 20 MB descomprimido e até 200 arquivos (anti-Zip Bomb).</li>
+                    <li>Normalização de caminhos rejeitando traversal (<code>..</code>, caminhos absolutos, letras de drive).</li>
+                    <li>Bloqueio de arquivos ocultos (<code>.env</code>, <code>.git</code>) e binários/compilados (<code>.class</code>, <code>.jar</code>, <code>.db</code>, <code>.key</code>).</li>
+                    <li>Varredura básica contra vazamento acidental de chaves de API e chaves privadas literais.</li>
+                    <li>Cálculo de checksum SHA-256 (<code>X-Checksum-Sha256</code>) para verificação no download.</li>
+                  </ul>
+
+                  <h2>2. Escopo &amp; Limitações</h2>
+                  <p>
+                    As verificações automáticas não substituem a revisão manual do código. Sempre inspecione o código-fonte de um
+                    plugin antes de executá-lo e utilize as barreiras locais do Kiwi (smoke gate do <code>PluginInstallerTool</code> e aprovação do dono).
+                  </p>
+
+                  <h2>3. Reportar Vulnerabilidades ou Plugins Maliciosos</h2>
+                  <p>
+                    Para reportar uma falha de segurança ou um pacote malicioso, utilize
+                    <a href="https://github.com/gazolla/mk8-tools/security" rel="noopener noreferrer">github.com/gazolla/mk8-tools/security</a>
+                    ou <a href="https://github.com/gazolla/mk8-tools/issues" rel="noopener noreferrer">GitHub Issues</a>.
+                  </p>
+                </article>
+                """;
     }
 
     private static String installEn() {

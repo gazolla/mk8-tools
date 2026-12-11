@@ -86,6 +86,10 @@ class ApiIntegrationTest {
                 assertTrue(html.contains("Sebastiao Gazolla Jr"));
                 assertTrue(html.contains("gazolla"));
             }
+            assertEquals(200, client.get("/terms").code());
+            assertEquals(200, client.get("/privacy").code());
+            assertEquals(200, client.get("/security").code());
+            assertEquals(200, client.get("/terms?lang=pt").code());
             try (var res = client.get("/create")) {
                 assertEquals(200, res.code());
                 String html = res.body().string();

@@ -62,6 +62,9 @@ public class WebRoutes {
         app.get("/docs", this::docs);
         app.get("/create", this::createPage);
         app.get("/about", this::aboutPage);
+        app.get("/terms", this::termsPage);
+        app.get("/privacy", this::privacyPage);
+        app.get("/security", this::securityPage);
         app.get("/plugins", this::catalog);
         app.get("/plugins/{id}", this::pluginDetail);
         app.get("/publish", this::publishPage);
@@ -224,6 +227,21 @@ public class WebRoutes {
     private void aboutPage(Context ctx) {
         SessionService.SessionUser user = authRoutes.currentUser(ctx).orElse(null);
         ctx.html(renderer.renderAbout(loadCreatorProfile(), user, resolveLang(ctx)));
+    }
+
+    private void termsPage(Context ctx) {
+        SessionService.SessionUser user = authRoutes.currentUser(ctx).orElse(null);
+        ctx.html(renderer.renderTerms(user, resolveLang(ctx)));
+    }
+
+    private void privacyPage(Context ctx) {
+        SessionService.SessionUser user = authRoutes.currentUser(ctx).orElse(null);
+        ctx.html(renderer.renderPrivacy(user, resolveLang(ctx)));
+    }
+
+    private void securityPage(Context ctx) {
+        SessionService.SessionUser user = authRoutes.currentUser(ctx).orElse(null);
+        ctx.html(renderer.renderSecurity(user, resolveLang(ctx)));
     }
 
     private HtmlRenderer.AboutProfile loadCreatorProfile() {
