@@ -77,6 +77,45 @@ public class BundleValidatorTest {
     }
 
     @Test
+    void validatesAndRejectsInvalidRequires() throws IOException {
+        String validManifest = """
+                {
+                  "id": "planner",
+                  "type": "agent",
+                  "version": "1.0.0",
+                  "description": "Planner agent",
+                  "launch": { "command": ["jbang", "Agent.java", "."] },
+                  "requires": {
+                    "plugins": ["workflow-engine"],
+                    "capabilities": ["system.workflow.submit"]
+                  },
+                  "capabilities": [
+                    {
+                      "name": "agent.plan",
+                      "description": "Creates DAG",
+                      "inputSchema": { "type": "object" },
+                      "outputSchema": { "type": "object" }
+                    }
+                  ]
+                }
+                """;
+        byte[] validZip = zipOf(Map.of(
+                "plugin.json", validManifest,
+                "persona.md", "# Planner",
+                "README.md", "# Planner Agent"
+        ));
+        assertEquals("planner", validator.validate(validZip).id());
+
+        String invalidManifest = validManifest.replace("\"workflow-engine\"", "\"INVALID_ID!\"");
+        byte[] invalidZip = zipOf(Map.of(
+                "plugin.json", invalidManifest,
+                "persona.md", "# Planner",
+                "README.md", "# Planner Agent"
+        ));
+        assertThrows(BundleValidator.ValidationException.class, () -> validator.validate(invalidZip));
+    }
+
+    @Test
     void rejectsMissingOrEmptyReadme() throws IOException {
         byte[] missing = zipOf(Map.of(
                 "plugin.json", validToolManifest("weather-tool", "1.0.0", false),

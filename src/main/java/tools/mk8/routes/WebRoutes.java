@@ -48,6 +48,7 @@ public class WebRoutes {
     public void register(Javalin app) {
         app.get("/", this::home);
         app.get("/docs", this::docs);
+        app.get("/create", this::createPage);
         app.get("/plugins", this::catalog);
         app.get("/plugins/{id}", this::pluginDetail);
         app.get("/publish", this::publishPage);
@@ -96,6 +97,11 @@ public class WebRoutes {
     private void docs(Context ctx) {
         SessionService.SessionUser user = authRoutes.currentUser(ctx).orElse(null);
         ctx.html(renderer.renderDocs(user, resolveLang(ctx)));
+    }
+
+    private void createPage(Context ctx) {
+        SessionService.SessionUser user = authRoutes.currentUser(ctx).orElse(null);
+        ctx.html(renderer.renderCreate(user, resolveLang(ctx)));
     }
 
     private void catalog(Context ctx) {

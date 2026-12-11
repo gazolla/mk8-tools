@@ -63,6 +63,12 @@ class ApiIntegrationTest {
                 assertTrue(html.contains("Explorar catálogo"));
             }
             assertEquals(200, client.get("/docs").code());
+            try (var res = client.get("/create")) {
+                assertEquals(200, res.code());
+                String html = res.body().string();
+                assertTrue(html.contains("copy-prompt-btn"));
+                assertTrue(html.contains("ai-prompt"));
+            }
             assertEquals(200, client.get("/plugins").code());
             assertEquals(200, client.get("/publish").code());
         });

@@ -200,6 +200,7 @@ public class BundleValidator {
         }
 
         List<String> sortedFiles = files.keySet().stream().sorted().toList();
+        validateRequires(manifest.get("requires"));
         String sha256 = sha256Hex(zipBytes);
 
         return new ValidatedBundle(
@@ -361,6 +362,37 @@ public class BundleValidator {
             boolean anyJava = fileNames.stream().anyMatch(f -> f.endsWith(".java"));
             if (!anyJava) {
                 throw new ValidationException("Tool/system plugins must include a .java source file.");
+            }
+        }
+    }
+
+    private static void validateRequires(JsonNode requires) {
+        if (requires == null || requires.isNull()) {
+            return;
+        }
+        if (!requires.isObject()) {
+            throw new ValidationException("'requires' in plugin.json must be an object with 'plugins' and/or 'capabilities'.");
+        }
+        JsonNode plugins = requires.get("plugins");
+        if (plugins != null && !plugins.isNull()) {
+            if (!plugins.isArray()) {
+                throw new ValidationException("'requires.plugins' must be an array of plugin IDs.");
+            }
+            for (JsonNode p : plugins) {
+                if (!p.isTextual() || !ID_PATTERN.matcher(p.asText().trim()).matches()) {
+                    throw new ValidationException("Invalid plugin id in 'requires.plugins': " + p.asText(""));
+                }
+            }
+        }
+        JsonNode caps = requires.get("capabilities");
+        if (caps != null && !caps.isNull()) {
+            if (!caps.isArray()) {
+                throw new ValidationException("'requires.capabilities' must be an array of capability names.");
+            }
+            for (JsonNode c : caps) {
+                if (!c.isTextual() || c.asText().isBlank()) {
+                    throw new ValidationException("Each item in 'requires.capabilities' must be a non-empty string.");
+                }
             }
         }
     }

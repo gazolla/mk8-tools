@@ -166,6 +166,11 @@ public class HtmlRenderer {
         return layout(t(lang, "Architecture & Docs — mk8.tools", "Arquitetura & Docs — mk8.tools"), "/docs", user, lang, body);
     }
 
+    public String renderCreate(SessionService.SessionUser user, Lang lang) {
+        String body = lang == Lang.PT ? createPt() : createEn();
+        return layout(t(lang, "Create Plugin — mk8.tools", "Criar Plugin — mk8.tools"), "/create", user, lang, body);
+    }
+
     public String renderCatalog(PluginPage page, PluginFilter filter, SessionService.SessionUser user, Lang lang) {
         String q = esc(filter.query() == null ? "" : filter.query());
         String type = filter.type() == null ? "" : filter.type();
@@ -305,6 +310,8 @@ Output: %s</code></pre>
                   + "</code></pre></section>"
                 : "";
 
+        String requiresSection = renderRequiresSection(v.manifest().get("requires"), lang);
+
         String repoLink = d.repositoryUrl() != null && !d.repositoryUrl().isBlank()
                 ? "<a class=\"btn\" href=\"" + esc(d.repositoryUrl()) + "\" rel=\"noopener noreferrer\">" + t(lang, "Repository", "Repositório") + "</a>"
                 : "";
@@ -345,6 +352,8 @@ Output: %s</code></pre>
 
                   %s
 
+                  %s
+
                   <section>
                     <h2 id="versions-heading">%s</h2>
                     <div tabindex="0" role="region" aria-labelledby="versions-heading" class="table-wrapper">
@@ -379,6 +388,7 @@ Output: %s</code></pre>
                 readmeSection,
                 capsHtml.toString(),
                 envSection,
+                requiresSection,
                 t(lang, "Versions", "Versões"),
                 t(lang, "Version", "Versão"),
                 sizeLabel,
@@ -543,6 +553,7 @@ Output: %s</code></pre>
                             <li><a href="/"%s>%s</a></li>
                             <li><a href="/plugins"%s>Plugins</a></li>
                             <li><a href="/docs"%s>Docs</a></li>
+                            <li><a href="/create"%s>%s</a></li>
                             <li><a href="/publish"%s>%s</a></li>
                             %s
                           </ul>
@@ -578,6 +589,7 @@ Output: %s</code></pre>
                 currentAttr(activePath, "/"), t(lang, "Home", "Início"),
                 currentAttr(activePath, "/plugins"),
                 currentAttr(activePath, "/docs"),
+                currentAttr(activePath, "/create"), t(lang, "Create", "Criar"),
                 currentAttr(activePath, "/publish"), t(lang, "Publish", "Publicar"),
                 authItem,
                 langSwitch,
@@ -586,6 +598,214 @@ Output: %s</code></pre>
                 mainContent,
                 t(lang, "mk8.tools — Official Plugin Registry for MK8 &amp; Kiwi", "mk8.tools — Plugin Registry oficial do ecossistema MK8 &amp; Kiwi")
         );
+    }
+
+    private static String renderRequiresSection(JsonNode requires, Lang lang) {
+        if (requires == null || !requires.isObject() || requires.isEmpty()) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append("<section style=\"margin-block: 1.5rem;\"><h2>")
+                .append(t(lang, "Required Plugins &amp; Capabilities", "Plugins &amp; Capabilities Requeridos"))
+                .append("</h2><div class=\"card\">");
+        JsonNode plugins = requires.get("plugins");
+        if (plugins != null && plugins.isArray() && !plugins.isEmpty()) {
+            sb.append("<p><strong>").append(t(lang, "Plugins:", "Plugins:")).append("</strong> ");
+            for (JsonNode p : plugins) {
+                String id = esc(p.asText(""));
+                sb.append("<a class=\"badge\" href=\"/plugins/").append(id).append("\">").append(id).append("</a> ");
+            }
+            sb.append("</p>");
+        }
+        JsonNode caps = requires.get("capabilities");
+        if (caps != null && caps.isArray() && !caps.isEmpty()) {
+            sb.append("<p><strong>Capabilities:</strong> ");
+            for (JsonNode c : caps) {
+                sb.append("<code class=\"badge\">").append(esc(c.asText(""))).append("</code> ");
+            }
+            sb.append("</p>");
+        }
+        sb.append("</div></section>");
+        return sb.toString();
+    }
+
+    private static String createEn() {
+        return """
+                <article>
+                  <h1>Create an MK8 Plugin (Step by Step)</h1>
+                  <p class="lead">
+                    Build <code>tool</code>, <code>system</code>, or <code>agent</code> plugins for MK8 &amp; Kiwi, package them as a clean <code>.zip</code>,
+                    and publish them to <code>mk8.tools</code> — or copy the AI prompt below to generate one automatically.
+                  </p>
+
+                  <h2>1. Choose the Right Plugin Type</h2>
+                  <div class="grid" style="margin-block-end: 1.5rem;">
+                    <div class="card">
+                      <div class="card-header"><h3><code>tool</code></h3><span class="badge">On-demand</span></div>
+                      <p>Stateless or on-demand Java/JBang capability extending <code>PluginBase</code> via <code>//SOURCES</code>.</p>
+                      <ul>
+                        <li>Required: <code>plugin.json</code>, <code>&lt;Name&gt;Tool.java</code>, English <code>README.md</code></li>
+                        <li>Optional: <code>regression.json</code></li>
+                        <li><code>triggerEvent</code> required on every capability</li>
+                      </ul>
+                    </div>
+                    <div class="card">
+                      <div class="card-header"><h3><code>system</code></h3><span class="badge">Persistent</span></div>
+                      <p>Long-running background service on the UDS bus (e.g. scheduler, workflow engine, vault, channel).</p>
+                      <ul>
+                        <li>Required: <code>plugin.json</code>, <code>&lt;Name&gt;.java</code>, English <code>README.md</code></li>
+                        <li><code>lifecycle.mode: "persistent"</code></li>
+                        <li><code>triggerEvent</code> required on every capability</li>
+                      </ul>
+                    </div>
+                    <div class="card">
+                      <div class="card-header"><h3><code>agent</code></h3><span class="badge">LLM Persona</span></div>
+                      <p>Autonomous agent driven by Markdown instructions using the shared <code>agent/Agent.java</code> runtime.</p>
+                      <ul>
+                        <li>Required: <code>plugin.json</code>, <code>persona.md</code>, English <code>README.md</code></li>
+                        <li><code>triggerEvent</code> forbidden on capabilities</li>
+                        <li>Use <code>"requires"</code> if it depends on a companion <code>system</code> plugin</li>
+                      </ul>
+                    </div>
+                  </div>
+
+                  <h2>2. Companion Plugins (<code>agent</code> + <code>system</code>)</h2>
+                  <p>
+                    Just like Kiwi's <code>planner</code> agent and <code>workflows</code> system service, publish each one as its own <code>.zip</code>
+                    and link them in the agent's <code>plugin.json</code> using <code>requires</code>:
+                  </p>
+                  <pre><code>"requires": {
+  "plugins": ["workflow-engine"],
+  "capabilities": ["system.workflow.submit"]
+}</code></pre>
+
+                  <h2>3. Package &amp; Security Checklist</h2>
+                  <ul>
+                    <li>Include a non-empty <strong>English</strong> <code>README.md</code> (rendered on the plugin page).</li>
+                    <li>Place files at the <code>.zip</code> root or inside a single <code>&lt;plugin-id&gt;/</code> directory (max 5 MB).</li>
+                    <li>Never include hidden files (<code>.env</code>, <code>.git</code>), binaries (<code>.class</code>, <code>.jar</code>, <code>.db</code>), or literal secrets.</li>
+                    <li>If <code>idempotent: true</code> and <code>secrets</code> is non-empty, declare <code>cacheScope</code> (<code>"session"</code> or <code>"global"</code>).</li>
+                  </ul>
+
+                  <section style="margin-block-start: 2rem;">
+                    <div class="prompt-header">
+                      <h2>4. Copy-Paste AI Prompt</h2>
+                      <button id="copy-prompt-btn" class="btn btn-primary" type="button" data-default-label="Copy prompt" data-copied-label="Copied!">Copy prompt</button>
+                    </div>
+                    <p class="hint">Paste this into your AI coding tool and fill in the <strong>Goal</strong> section.</p>
+                    <span id="copy-status" class="visually-hidden" aria-live="polite"></span>
+                    <pre><code id="ai-prompt">%s</code></pre>
+                  </section>
+                </article>
+                """.formatted(esc(aiPromptText()));
+    }
+
+    private static String createPt() {
+        return """
+                <article>
+                  <h1>Criar um Plugin MK8 (Passo a Passo)</h1>
+                  <p class="lead">
+                    Crie plugins <code>tool</code>, <code>system</code> ou <code>agent</code> para MK8 &amp; Kiwi, empacote em um <code>.zip</code> limpo
+                    e publique no <code>mk8.tools</code> — ou copie o prompt de IA abaixo para gerar tudo automaticamente.
+                  </p>
+
+                  <h2>1. Escolha o Tipo de Plugin</h2>
+                  <div class="grid" style="margin-block-end: 1.5rem;">
+                    <div class="card">
+                      <div class="card-header"><h3><code>tool</code></h3><span class="badge">Sob demanda</span></div>
+                      <p>Capability Java/JBang sob demanda estendendo <code>PluginBase</code> via <code>//SOURCES</code>.</p>
+                      <ul>
+                        <li>Obrigatório: <code>plugin.json</code>, <code>&lt;Nome&gt;Tool.java</code>, <code>README.md</code> em inglês</li>
+                        <li>Opcional: <code>regression.json</code></li>
+                        <li><code>triggerEvent</code> obrigatório em cada capability</li>
+                      </ul>
+                    </div>
+                    <div class="card">
+                      <div class="card-header"><h3><code>system</code></h3><span class="badge">Persistente</span></div>
+                      <p>Serviço contínuo no barramento UDS (ex.: workflow engine, vault, agendador, canal).</p>
+                      <ul>
+                        <li>Obrigatório: <code>plugin.json</code>, <code>&lt;Nome&gt;.java</code>, <code>README.md</code> em inglês</li>
+                        <li><code>lifecycle.mode: "persistent"</code></li>
+                        <li><code>triggerEvent</code> obrigatório em cada capability</li>
+                      </ul>
+                    </div>
+                    <div class="card">
+                      <div class="card-header"><h3><code>agent</code></h3><span class="badge">Persona LLM</span></div>
+                      <p>Agente autônomo em Markdown executado pelo runtime compartilhado <code>agent/Agent.java</code>.</p>
+                      <ul>
+                        <li>Obrigatório: <code>plugin.json</code>, <code>persona.md</code>, <code>README.md</code> em inglês</li>
+                        <li><code>triggerEvent</code> proibido nas capabilities</li>
+                        <li>Use <code>"requires"</code> se depender de um plugin <code>system</code> associado</li>
+                      </ul>
+                    </div>
+                  </div>
+
+                  <h2>2. Plugins Associados (<code>agent</code> + <code>system</code>)</h2>
+                  <p>
+                    Assim como o agente <code>planner</code> e o serviço <code>workflows</code> no Kiwi, publique cada um em seu próprio <code>.zip</code>
+                    e declare a dependência no <code>plugin.json</code> do agente usando <code>requires</code>:
+                  </p>
+                  <pre><code>"requires": {
+  "plugins": ["workflow-engine"],
+  "capabilities": ["system.workflow.submit"]
+}</code></pre>
+
+                  <h2>3. Checklist de Empacotamento &amp; Segurança</h2>
+                  <ul>
+                    <li>Inclua um <code>README.md</code> não vazio <strong>em inglês</strong> (exibido na página do plugin).</li>
+                    <li>Coloque os arquivos na raiz do <code>.zip</code> ou em uma pasta única <code>&lt;plugin-id&gt;/</code> (máx. 5 MB).</li>
+                    <li>Nunca inclua arquivos ocultos (<code>.env</code>, <code>.git</code>), binários (<code>.class</code>, <code>.jar</code>, <code>.db</code>) ou segredos literais.</li>
+                    <li>Se <code>idempotent: true</code> e <code>secrets</code> não vazio, declare <code>cacheScope</code> (<code>"session"</code> ou <code>"global"</code>).</li>
+                  </ul>
+
+                  <section style="margin-block-start: 2rem;">
+                    <div class="prompt-header">
+                      <h2>4. Prompt Pronto para Copiar na IA</h2>
+                      <button id="copy-prompt-btn" class="btn btn-primary" type="button" data-default-label="Copiar prompt" data-copied-label="Copiado!">Copiar prompt</button>
+                    </div>
+                    <p class="hint">Cole na sua ferramenta de IA e preencha apenas a seção <strong>Goal</strong>.</p>
+                    <span id="copy-status" class="visually-hidden" aria-live="polite"></span>
+                    <pre><code id="ai-prompt">%s</code></pre>
+                  </section>
+                </article>
+                """.formatted(esc(aiPromptText()));
+    }
+
+    private static String aiPromptText() {
+        return """
+                Create an MK8 MicroKernel plugin (Java 21+ / JBang) compatible with https://mk8.tools and package it as a ready-to-upload .zip bundle.
+
+                ## Goal
+                [DESCRIBE THE DESIRED PLUGIN FUNCTIONALITY HERE]
+
+                ## Required Files inside <plugin-id>/
+                1. `plugin.json`:
+                   - `id`: slug `[a-z0-9][a-z0-9-]{1,62}` (e.g. `weather-tool`)
+                   - `type`: `"tool"`, `"system"`, or `"agent"`
+                   - `version`: SemVer (e.g. `"1.0.0"`)
+                   - `description`: concise summary for the catalog card
+                   - `launch.command`: e.g. `["jbang", "MyTool.java"]` (for `tool`/`system`) or `["jbang", "../../../../agent/Agent.java", "."]` (for `agent`)
+                   - `capabilities`: non-empty array; each item must have `name`, `description`, `inputSchema` (object), `outputSchema` (object), `tags` (array)
+                     - For `tool` or `system`: `triggerEvent` is REQUIRED (e.g. `"capability.<name>"`)
+                     - For `agent`: `triggerEvent` is FORBIDDEN
+                     - If `idempotent: true` and `secrets` is non-empty, `cacheScope` (`"session"` or `"global"`) is REQUIRED
+                   - `requires` (optional, e.g. when an `agent` pairs with a `system` plugin):
+                     `{ "plugins": ["<system-plugin-id>"], "capabilities": ["<capability-name>"] }`
+                   - `secrets` (optional): declare keys/prompts only, NEVER literal secret values
+                2. Implementation:
+                   - For `tool` or `system`: `<MainClass>.java` referenced in `launch.command`, extending `PluginBase` via `//SOURCES`
+                   - For `agent`: `persona.md` (required) + optional prompt/ref `.md` files
+                3. `README.md` (REQUIRED, in English):
+                   - Clear overview, capabilities table, required env/secrets, companion `requires` plugins (if any), and usage examples
+                4. `regression.json` (optional, recommended for `tool`)
+
+                ## Security & Zip Rules
+                - Max 5 MB `.zip`, files at `.zip` root or inside one `<plugin-id>/` folder
+                - NO hidden files (`.env`, `.git`, `.DS_Store`), NO binaries (`.class`, `.jar`, `.db`, `.sqlite`, `.key`), NO literal API keys/tokens
+                - Package command (PowerShell):
+                  `Compress-Archive -Path .\\<plugin-id>\\* -DestinationPath .\\<plugin-id>-<version>.zip -Force`
+                - Publish at https://mk8.tools/publish
+                """.stripTrailing();
     }
 
     private static String docsEn() {

@@ -105,7 +105,36 @@ if (!Object.hasOwn(HTMLElement.prototype, "popover")) {
   form.addEventListener("submit", () => {
     if (form.checkValidity()) {
       submitBtn.disabled = true;
-      submitBtn.textContent = "Publicando...";
+      submitBtn.textContent = "Publishing...";
     }
+  });
+})();
+
+// Copy AI prompt button on /create
+(function initCopyButtons() {
+  const btn = document.getElementById("copy-prompt-btn");
+  const source = document.getElementById("ai-prompt");
+  const status = document.getElementById("copy-status");
+  if (!btn || !source) return;
+
+  btn.addEventListener("click", async () => {
+    const text = source.textContent ?? "";
+    const doneLabel = btn.dataset.copiedLabel || "Copied!";
+    const origLabel = btn.dataset.defaultLabel || btn.textContent;
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch (_) {
+      const range = document.createRange();
+      range.selectNodeContents(source);
+      const sel = window.getSelection();
+      sel?.removeAllRanges();
+      sel?.addRange(range);
+    }
+    btn.textContent = doneLabel;
+    if (status) status.textContent = doneLabel;
+    setTimeout(() => {
+      btn.textContent = origLabel;
+      if (status) status.textContent = "";
+    }, 2200);
   });
 })();
