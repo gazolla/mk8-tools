@@ -366,7 +366,8 @@ img, video {
   box-shadow: inset 0 -2px 0 var(--brand);
 }
 
-.theme-toggle {
+.theme-toggle,
+.lang-toggle {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -376,6 +377,9 @@ img, video {
   background: var(--surface-alt);
   color: var(--text);
   font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-decoration: none;
   cursor: pointer;
 }
 

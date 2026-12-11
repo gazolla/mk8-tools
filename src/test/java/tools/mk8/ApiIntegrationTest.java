@@ -50,7 +50,18 @@ class ApiIntegrationTest {
                 assertEquals("local", json.get("storage").asText());
             }
 
-            assertEquals(200, client.get("/").code());
+            try (var res = client.get("/")) {
+                assertEquals(200, res.code());
+                String html = res.body().string();
+                assertTrue(html.contains("<html lang=\"en\">"));
+                assertTrue(html.contains("Explore catalog"));
+            }
+            try (var res = client.get("/?lang=pt")) {
+                assertEquals(200, res.code());
+                String html = res.body().string();
+                assertTrue(html.contains("<html lang=\"pt-BR\">"));
+                assertTrue(html.contains("Explorar catálogo"));
+            }
             assertEquals(200, client.get("/docs").code());
             assertEquals(200, client.get("/plugins").code());
             assertEquals(200, client.get("/publish").code());
