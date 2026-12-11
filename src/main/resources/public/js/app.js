@@ -110,31 +110,66 @@ if (!Object.hasOwn(HTMLElement.prototype, "popover")) {
   });
 })();
 
-// Copy AI prompt button on /create
+// Copy buttons (/create prompt and / installer command)
 (function initCopyButtons() {
-  const btn = document.getElementById("copy-prompt-btn");
-  const source = document.getElementById("ai-prompt");
-  const status = document.getElementById("copy-status");
-  if (!btn || !source) return;
+  document.querySelectorAll("[data-copy-target]").forEach((btn) => {
+    const targetId = btn.getAttribute("data-copy-target");
+    const source = targetId ? document.getElementById(targetId) : null;
+    const statusId = btn.getAttribute("data-status-target");
+    const status = statusId ? document.getElementById(statusId) : null;
+    if (!source) return;
 
-  btn.addEventListener("click", async () => {
-    const text = source.textContent ?? "";
-    const doneLabel = btn.dataset.copiedLabel || "Copied!";
-    const origLabel = btn.dataset.defaultLabel || btn.textContent;
-    try {
-      await navigator.clipboard.writeText(text);
-    } catch (_) {
-      const range = document.createRange();
-      range.selectNodeContents(source);
-      const sel = window.getSelection();
-      sel?.removeAllRanges();
-      sel?.addRange(range);
-    }
-    btn.textContent = doneLabel;
-    if (status) status.textContent = doneLabel;
-    setTimeout(() => {
-      btn.textContent = origLabel;
-      if (status) status.textContent = "";
-    }, 2200);
+    btn.addEventListener("click", async () => {
+      const text = source.textContent ?? "";
+      const doneLabel = btn.dataset.copiedLabel || "Copied!";
+      const origLabel = btn.dataset.defaultLabel || btn.textContent;
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch (_) {
+        const range = document.createRange();
+        range.selectNodeContents(source);
+        const sel = window.getSelection();
+        sel?.removeAllRanges();
+        sel?.addRange(range);
+      }
+      btn.textContent = doneLabel;
+      if (status) status.textContent = doneLabel;
+      setTimeout(() => {
+        btn.textContent = origLabel;
+        if (status) status.textContent = "";
+      }, 2200);
+    });
   });
+})();
+
+// OS detection & installer tabs on Home
+(function initInstallerTabs() {
+  const tabs = Array.from(document.querySelectorAll('[role="tab"][data-os]'));
+  if (tabs.length === 0) return;
+
+  function activate(os) {
+    tabs.forEach((tab) => {
+      const active = tab.dataset.os === os;
+      tab.setAttribute("aria-selected", active ? "true" : "false");
+      const panelId = tab.getAttribute("aria-controls");
+      const panel = panelId ? document.getElementById(panelId) : null;
+      if (panel) panel.hidden = !active;
+    });
+  }
+
+  tabs.forEach((tab) => {
+    tab.addEventListener("click", () => activate(tab.dataset.os));
+  });
+
+  const ua = navigator.userAgent.toLowerCase();
+  const detected = ua.includes("win") ? "windows" : "unix";
+  activate(detected);
+
+  const heroCta = document.getElementById("hero-install-cta");
+  const osHint = document.getElementById("hero-os-hint");
+  if (heroCta && osHint) {
+    const isWin = detected === "windows";
+    heroCta.textContent = isWin ? heroCta.dataset.winLabel : heroCta.dataset.unixLabel;
+    osHint.textContent = isWin ? osHint.dataset.winHint : osHint.dataset.unixHint;
+  }
 })();

@@ -54,6 +54,105 @@ public class WebRoutes {
         app.get("/publish", this::publishPage);
         app.post("/publish", this::handlePublishForm);
         app.get("/lang/{code}", this::switchLang);
+        app.get("/install.ps1", this::installPs1);
+        app.get("/install.sh", this::installSh);
+    }
+
+    private void installPs1(Context ctx) {
+        ctx.contentType("text/plain; charset=utf-8").result("""
+                $ErrorActionPreference = "Stop"
+                Write-Host "Installing MK8 & Kiwi..." -ForegroundColor Cyan
+
+                if (-not (Get-Command java -ErrorAction SilentlyContinue)) {
+                    Write-Host "Java 21+ not found. Installing Eclipse Temurin 21 via winget..." -ForegroundColor Yellow
+                    if (Get-Command winget -ErrorAction SilentlyContinue) {
+                        winget install --id EclipseAdoptium.Temurin.21.JDK --accept-package-agreements --accept-source-agreements
+                    } else {
+                        throw "Please install JDK 21+ from https://adoptium.net/ and re-run."
+                    }
+                }
+
+                if (-not (Get-Command jbang -ErrorAction SilentlyContinue)) {
+                    Write-Host "Installing JBang..." -ForegroundColor Yellow
+                    Invoke-Expression "& { $(Invoke-RestMethod https://ps.jbang.dev) } app setup"
+                    $env:PATH = "$env:USERPROFILE\\.jbang\\bin;$env:PATH"
+                }
+
+                $mk8Dir = Join-Path $env:USERPROFILE ".mk8"
+                if (Test-Path $mk8Dir) {
+                    Write-Host "Updating existing MK8 installation at $mk8Dir..." -ForegroundColor Cyan
+                    if (Test-Path (Join-Path $mk8Dir ".git")) {
+                        git -C $mk8Dir pull --ff-only
+                    }
+                } elseif (Get-Command git -ErrorAction SilentlyContinue) {
+                    git clone https://github.com/gazolla/MK8.git $mk8Dir
+                } else {
+                    $zipPath = Join-Path $env:TEMP "mk8-main.zip"
+                    Invoke-WebRequest -Uri "https://github.com/gazolla/MK8/archive/refs/heads/main.zip" -OutFile $zipPath
+                    Expand-Archive -Path $zipPath -DestinationPath $env:TEMP -Force
+                    Move-Item (Join-Path $env:TEMP "MK8-main") $mk8Dir
+                    Remove-Item $zipPath -Force
+                }
+
+                $binDir = Join-Path $env:USERPROFILE ".kiwi\\bin"
+                New-Item -ItemType Directory -Force -Path $binDir | Out-Null
+                $cmdPath = Join-Path $binDir "kiwi.cmd"
+                "@echo off`r`njbang `"%USERPROFILE%\\.mk8\\projects\\Kiwi\\Start.java`" %*" | Set-Content -Path $cmdPath -Encoding ASCII
+
+                $userPath = [Environment]::GetEnvironmentVariable("PATH", "User")
+                if ($userPath -notlike "*$binDir*") {
+                    [Environment]::SetEnvironmentVariable("PATH", "$binDir;$userPath", "User")
+                    $env:PATH = "$binDir;$env:PATH"
+                }
+
+                Write-Host "Kiwi installed! Run 'kiwi' in a new terminal (or 'jbang $mk8Dir\\projects\\Kiwi\\Start.java' now)." -ForegroundColor Green
+                """);
+    }
+
+    private void installSh(Context ctx) {
+        ctx.contentType("text/plain; charset=utf-8").result("""
+                #!/usr/bin/env bash
+                set -euo pipefail
+
+                echo "Installing MK8 & Kiwi..."
+
+                if ! command -v java >/dev/null 2>&1; then
+                  echo "JDK 21+ is required. Install it from https://adoptium.net/ or your package manager and re-run." >&2
+                  exit 1
+                fi
+
+                if ! command -v jbang >/dev/null 2>&1; then
+                  echo "Installing JBang..."
+                  curl -Ls https://sh.jbang.dev | bash -s - app setup
+                  export PATH="$HOME/.jbang/bin:$PATH"
+                fi
+
+                MK8_DIR="$HOME/.mk8"
+                if [ -d "$MK8_DIR/.git" ]; then
+                  echo "Updating existing MK8 installation at $MK8_DIR..."
+                  git -C "$MK8_DIR" pull --ff-only
+                elif [ ! -d "$MK8_DIR" ]; then
+                  if command -v git >/dev/null 2>&1; then
+                    git clone https://github.com/gazolla/MK8.git "$MK8_DIR"
+                  else
+                    TMP_ZIP="$(mktemp -t mk8.XXXXXX.zip)"
+                    curl -fsSL "https://github.com/gazolla/MK8/archive/refs/heads/main.zip" -o "$TMP_ZIP"
+                    unzip -q "$TMP_ZIP" -d "$HOME"
+                    mv "$HOME/MK8-main" "$MK8_DIR"
+                    rm -f "$TMP_ZIP"
+                  fi
+                fi
+
+                BIN_DIR="$HOME/.local/bin"
+                mkdir -p "$BIN_DIR"
+                cat > "$BIN_DIR/kiwi" <<'EOF'
+                #!/usr/bin/env bash
+                exec jbang "$HOME/.mk8/projects/Kiwi/Start.java" "$@"
+                EOF
+                chmod +x "$BIN_DIR/kiwi"
+
+                echo "Kiwi installed! Run 'kiwi' (ensure $BIN_DIR is in your PATH)."
+                """);
     }
 
     private void switchLang(Context ctx) {

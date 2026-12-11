@@ -54,13 +54,22 @@ class ApiIntegrationTest {
                 assertEquals(200, res.code());
                 String html = res.body().string();
                 assertTrue(html.contains("<html lang=\"en\">"));
-                assertTrue(html.contains("Explore catalog"));
+                assertTrue(html.contains("Explore plugins"));
+                assertTrue(html.contains("install.ps1"));
             }
             try (var res = client.get("/?lang=pt")) {
                 assertEquals(200, res.code());
                 String html = res.body().string();
                 assertTrue(html.contains("<html lang=\"pt-BR\">"));
-                assertTrue(html.contains("Explorar catálogo"));
+                assertTrue(html.contains("Explorar plugins"));
+            }
+            try (var res = client.get("/install.ps1")) {
+                assertEquals(200, res.code());
+                assertTrue(res.body().string().contains("kiwi.cmd"));
+            }
+            try (var res = client.get("/install.sh")) {
+                assertEquals(200, res.code());
+                assertTrue(res.body().string().contains("jbang"));
             }
             assertEquals(200, client.get("/docs").code());
             try (var res = client.get("/create")) {

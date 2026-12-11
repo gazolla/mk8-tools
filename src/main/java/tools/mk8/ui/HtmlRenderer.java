@@ -61,17 +61,23 @@ public class HtmlRenderer {
 
         String body = """
                 <section class="hero">
+                  <div class="hero-emblem" aria-hidden="true">🥝</div>
                   <div class="hero-pill">
                     <span aria-hidden="true">⚡</span>
                     <span>%s</span>
                   </div>
-                  <h1>MK8 MicroKernel &amp;<br>Kiwi Plugin Registry</h1>
+                  <h1>%s</h1>
                   <p class="lead">%s</p>
                   <div class="actions-row">
-                    <a class="btn btn-primary" href="/plugins">%s</a>
+                    <a id="hero-install-cta" class="btn btn-primary" href="#install"
+                       data-win-label="%s" data-unix-label="%s">%s</a>
+                    <a class="btn btn-ghost" href="/plugins">%s</a>
                     <a class="btn btn-ghost" href="/docs">%s</a>
-                    <a class="btn btn-ghost" href="/publish">%s</a>
                   </div>
+                  <p class="hero-meta">
+                    <span id="hero-os-hint" data-win-hint="%s" data-unix-hint="%s">%s</span>
+                    &middot; <a href="#install">%s</a>
+                  </p>
                   <div class="hero-trust">
                     <span>%s</span>
                     <span>·</span>
@@ -79,6 +85,38 @@ public class HtmlRenderer {
                     <span>·</span>
                     <span>%s</span>
                   </div>
+                </section>
+
+                <section id="install" class="install-box" aria-labelledby="install-heading">
+                  <h2 id="install-heading">%s</h2>
+                  <p class="lead">%s</p>
+                  <div class="tab-list" role="tablist" aria-label="%s">
+                    <button id="tab-win" class="tab-btn" type="button" role="tab" aria-selected="true" aria-controls="panel-win" data-os="windows">Windows (PowerShell)</button>
+                    <button id="tab-unix" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-unix" data-os="unix">macOS / Linux (Bash)</button>
+                    <button id="tab-zip" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-zip" data-os="zip">%s</button>
+                  </div>
+
+                  <div id="panel-win" role="tabpanel" aria-labelledby="tab-win">
+                    <div class="cmd-row">
+                      <pre><code id="cmd-win">irm https://mk8.tools/install.ps1 | iex</code></pre>
+                      <button class="btn btn-primary" type="button" data-copy-target="cmd-win" data-status-target="copy-install-status" data-default-label="%s" data-copied-label="%s">%s</button>
+                    </div>
+                  </div>
+
+                  <div id="panel-unix" role="tabpanel" aria-labelledby="tab-unix" hidden>
+                    <div class="cmd-row">
+                      <pre><code id="cmd-unix">curl -fsSL https://mk8.tools/install.sh | bash</code></pre>
+                      <button class="btn btn-primary" type="button" data-copy-target="cmd-unix" data-status-target="copy-install-status" data-default-label="%s" data-copied-label="%s">%s</button>
+                    </div>
+                  </div>
+
+                  <div id="panel-zip" role="tabpanel" aria-labelledby="tab-zip" hidden>
+                    <p>%s</p>
+                    <div class="actions-row">
+                      <a class="btn btn-primary" href="https://github.com/gazolla/MK8/archive/refs/heads/main.zip">%s</a>
+                    </div>
+                  </div>
+                  <span id="copy-install-status" class="visually-hidden" aria-live="polite"></span>
                 </section>
 
                 <section aria-labelledby="arch-heading" style="margin-block-end: 2rem;">
@@ -99,26 +137,39 @@ public class HtmlRenderer {
                   </div>
                 </section>
 
-                <section aria-labelledby="quickstart-heading" style="margin-block-end: 2rem;">
-                  <h2 id="quickstart-heading">%s</h2>
-                  <pre><code>%s</code></pre>
-                </section>
-
                 <section aria-labelledby="recent-heading">
                   <h2 id="recent-heading">%s</h2>
                   %s
                 </section>
                 """.formatted(
                 t(lang, "Event-driven Java 21+ / JBang microkernel over UDS", "Microkernel Java 21+ / JBang orientado a eventos sobre UDS"),
+                t(lang, "The AI microkernel that<br>really runs locally.", "O microkernel de IA que<br>realmente roda local."),
                 t(lang,
-                        "Independent OS processes (<code>tool</code>, <code>agent</code>, and <code>system</code>) discover and invoke each other's capabilities over <strong>Unix Domain Sockets (UDS)</strong> using JSON frames &mdash; no compile-time dependencies or external service registry.",
-                        "Processos independentes (<code>tool</code>, <code>agent</code> e <code>system</code>) descobrem e invocam capabilities uns dos outros sobre <strong>Unix Domain Sockets (UDS)</strong> usando frames JSON &mdash; sem dependências em tempo de compilação ou service registry externo."),
-                t(lang, "Explore catalog →", "Explorar catálogo →"),
-                t(lang, "Architecture &amp; Docs", "Arquitetura &amp; Docs"),
-                t(lang, "Publish plugin", "Publicar plugin"),
+                        "Your own multi-agent assistant (<strong>Kiwi</strong>) running on your machine as independent OS processes over <strong>Unix Domain Sockets (UDS)</strong> &mdash; no cloud lock-in, with owner approvals and a plugin marketplace.",
+                        "Seu próprio assistente multi-agente (<strong>Kiwi</strong>) rodando na sua máquina em processos isolados sobre <strong>Unix Domain Sockets (UDS)</strong> &mdash; com aprovação do dono e marketplace de plugins."),
+                t(lang, "Install Kiwi (Windows)", "Instalar Kiwi (Windows)"),
+                t(lang, "Install Kiwi (macOS / Linux)", "Instalar Kiwi (macOS / Linux)"),
+                t(lang, "Install Kiwi", "Instalar Kiwi"),
+                t(lang, "Explore plugins →", "Explorar plugins →"),
+                t(lang, "What is MK8?", "O que é o MK8?"),
+                t(lang, "Windows 10/11 (JDK 21+ &amp; JBang)", "Windows 10/11 (JDK 21+ &amp; JBang)"),
+                t(lang, "macOS / Linux (JDK 21+ &amp; JBang)", "macOS / Linux (JDK 21+ &amp; JBang)"),
+                t(lang, "Windows, macOS &amp; Linux (JDK 21+ &amp; JBang)", "Windows, macOS &amp; Linux (JDK 21+ &amp; JBang)"),
+                t(lang, "Other downloads", "Outros downloads"),
                 t(lang, "✓ Binary UDS + JSON frames", "✓ Frames UDS binários + JSON"),
                 t(lang, "✓ 5-Interceptor pipeline", "✓ Cadeia de 5 Interceptors"),
-                t(lang, "✓ SHA-256 verified in Kiwi", "✓ Verificação SHA-256 no Kiwi"),
+                t(lang, "✓ SHA-256 verified plugins", "✓ Plugins verificados com SHA-256"),
+                t(lang, "Install Kiwi in one command", "Instale o Kiwi em um comando"),
+                t(lang,
+                        "Installs JDK 21+ / JBang if missing, clones MK8, creates the global <code>kiwi</code> command, and launches the interactive onboarding wizard.",
+                        "Instala JDK 21+ / JBang se faltar, baixa o MK8, cria o comando global <code>kiwi</code> e inicia o assistente interativo de configuração."),
+                t(lang, "Installer options", "Opções de instalação"),
+                t(lang, "Download (.zip)", "Baixar (.zip)"),
+                t(lang, "Copy", "Copiar"), t(lang, "Copied!", "Copiado!"), t(lang, "Copy", "Copiar"),
+                t(lang, "Copy", "Copiar"), t(lang, "Copied!", "Copiado!"), t(lang, "Copy", "Copiar"),
+                t(lang, "Download the portable MK8 + Kiwi archive, extract it, and run <code>jbang projects/Kiwi/Start.java</code>.",
+                        "Baixe o arquivo portátil do MK8 + Kiwi, extraia e execute <code>jbang projects/Kiwi/Start.java</code>."),
+                t(lang, "Download MK8 + Kiwi (.zip)", "Baixar MK8 + Kiwi (.zip)"),
                 t(lang, "How MK8 Works (3 Layers)", "Como o MK8 funciona (3 Camadas)"),
                 t(lang, "Layer 3 &mdash; Plugins &amp; Kiwi", "Camada 3 &mdash; Plugins &amp; Kiwi"),
                 t(lang,
@@ -132,28 +183,6 @@ public class HtmlRenderer {
                 t(lang,
                         "Pure UDS server with routing tables (<code>exactRoutes</code>, <code>prefixRoutes</code>, <code>byPluginId</code>, <code>pendingRoutes</code>) and 4-byte length-prefixed UTF-8 JSON <code>KernelEvent</code> frames.",
                         "Servidor UDS puro com tabelas de roteamento (<code>exactRoutes</code>, <code>prefixRoutes</code>, <code>byPluginId</code>, <code>pendingRoutes</code>) e frames binários com prefixo de 4 bytes + JSON <code>KernelEvent</code> UTF-8."),
-                t(lang, "Quick Start (MK8 + Kiwi)", "Início rápido (MK8 + Kiwi)"),
-                t(lang, """
-                        # Run Kiwi locally (Java 21+ &amp; JBang)
-                        git clone https://github.com/gazolla/MK8.git
-                        cd MK8/projects/Kiwi &amp;&amp; jbang Start.java
-
-                        # Query public mk8.tools catalog via API
-                        curl -s "https://mk8.tools/api/plugins?type=tool"
-
-                        # Download bundle with SHA-256 verification
-                        curl -fsSLO "https://mk8.tools/api/plugins/weather-tool/download"
-                        """.stripTrailing(), """
-                        # Rodar o Kiwi localmente (Java 21+ &amp; JBang)
-                        git clone https://github.com/gazolla/MK8.git
-                        cd MK8/projects/Kiwi &amp;&amp; jbang Start.java
-
-                        # Consultar catálogo público do mk8.tools via API
-                        curl -s "https://mk8.tools/api/plugins?type=tool"
-
-                        # Baixar pacote com verificação SHA-256
-                        curl -fsSLO "https://mk8.tools/api/plugins/weather-tool/download"
-                        """.stripTrailing()),
                 t(lang, "Recent Publications", "Publicações recentes"),
                 cards.toString()
         );
@@ -690,7 +719,7 @@ Output: %s</code></pre>
                   <section style="margin-block-start: 2rem;">
                     <div class="prompt-header">
                       <h2>4. Copy-Paste AI Prompt</h2>
-                      <button id="copy-prompt-btn" class="btn btn-primary" type="button" data-default-label="Copy prompt" data-copied-label="Copied!">Copy prompt</button>
+                      <button id="copy-prompt-btn" class="btn btn-primary" type="button" data-copy-target="ai-prompt" data-status-target="copy-status" data-default-label="Copy prompt" data-copied-label="Copied!">Copy prompt</button>
                     </div>
                     <p class="hint">Paste this into your AI coding tool and fill in the <strong>Goal</strong> section.</p>
                     <span id="copy-status" class="visually-hidden" aria-live="polite"></span>
@@ -761,7 +790,7 @@ Output: %s</code></pre>
                   <section style="margin-block-start: 2rem;">
                     <div class="prompt-header">
                       <h2>4. Prompt Pronto para Copiar na IA</h2>
-                      <button id="copy-prompt-btn" class="btn btn-primary" type="button" data-default-label="Copiar prompt" data-copied-label="Copiado!">Copiar prompt</button>
+                      <button id="copy-prompt-btn" class="btn btn-primary" type="button" data-copy-target="ai-prompt" data-status-target="copy-status" data-default-label="Copiar prompt" data-copied-label="Copiado!">Copiar prompt</button>
                     </div>
                     <p class="hint">Cole na sua ferramenta de IA e preencha apenas a seção <strong>Goal</strong>.</p>
                     <span id="copy-status" class="visually-hidden" aria-live="polite"></span>
