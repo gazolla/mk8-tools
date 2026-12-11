@@ -1,0 +1,111 @@
+package tools.mk8;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import io.javalin.Javalin;
+import io.javalin.http.staticfiles.Location;
+import io.javalin.json.JavalinJackson;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import tools.mk8.config.AppConfig;
+import tools.mk8.db.DatabaseConfig;
+import tools.mk8.db.InMemoryRegistryRepository;
+import tools.mk8.db.PostgresRegistryRepository;
+import tools.mk8.db.RegistryRepository;
+import tools.mk8.routes.ApiRoutes;
+import tools.mk8.routes.AuthRoutes;
+import tools.mk8.routes.WebRoutes;
+import tools.mk8.service.BundleValidator;
+import tools.mk8.service.PluginService;
+import tools.mk8.service.SessionService;
+import tools.mk8.storage.LocalStorageService;
+import tools.mk8.storage.S3StorageService;
+import tools.mk8.storage.StorageService;
+import tools.mk8.ui.HtmlRenderer;
+
+import javax.sql.DataSource;
+import java.nio.file.Path;
+
+/**
+ * Main entrypoint for mk8-tools server.
+ */
+public class App {
+
+    private static final Logger LOG = LoggerFactory.getLogger(App.class);
+
+    public static void main(String[] args) {
+        AppConfig config = AppConfig.fromEnv();
+        ObjectMapper mapper = createObjectMapper();
+
+        RegistryRepository repository;
+        if (config.hasDatabase()) {
+            DataSource ds = DatabaseConfig.createDataSource(config.databaseUrl());
+            DatabaseConfig.migrate(ds);
+            repository = new PostgresRegistryRepository(ds, mapper);
+            LOG.info("Connected to PostgreSQL and applied Flyway migrations.");
+        } else {
+            repository = new InMemoryRegistryRepository();
+            LOG.warn("DATABASE_URL not set; running with InMemoryRegistryRepository (dev mode only).");
+        }
+
+        StorageService storage;
+        if (config.hasS3()) {
+            storage = new S3StorageService(
+                    config.s3Endpoint(),
+                    config.s3Bucket(),
+                    config.s3AccessKey(),
+                    config.s3SecretKey(),
+                    config.s3Region()
+            );
+            LOG.info("Using S3-compatible bucket storage.");
+        } else {
+            storage = new LocalStorageService(Path.of(config.localStorageDir()));
+            LOG.info("Using local filesystem storage at {}", config.localStorageDir());
+        }
+
+        Javalin app = createJavalin(config, mapper, repository, storage);
+        app.start(config.port());
+        LOG.info("mk8-tools listening on port {}", config.port());
+    }
+
+    public static ObjectMapper createObjectMapper() {
+        return new ObjectMapper()
+                .registerModule(new JavaTimeModule())
+                .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+    }
+
+    public static Javalin createJavalin(
+            AppConfig config,
+            ObjectMapper mapper,
+            RegistryRepository repository,
+            StorageService storage
+    ) {
+        SessionService sessionService = new SessionService(config.sessionSecret());
+        BundleValidator validator = new BundleValidator(mapper);
+        PluginService pluginService = new PluginService(repository, storage, validator);
+        HtmlRenderer renderer = new HtmlRenderer(mapper);
+
+        AuthRoutes authRoutes = new AuthRoutes(config, repository, sessionService, mapper);
+        ApiRoutes apiRoutes = new ApiRoutes(config, repository, storage, pluginService, authRoutes, sessionService);
+        WebRoutes webRoutes = new WebRoutes(config, pluginService, authRoutes, sessionService, renderer);
+
+        Javalin app = Javalin.create(javalinConfig -> {
+            javalinConfig.jsonMapper(new JavalinJackson(mapper, false));
+            javalinConfig.staticFiles.add("/public", Location.CLASSPATH);
+            javalinConfig.http.maxRequestSize = 6L * 1024 * 1024;
+        });
+
+        app.before(ctx -> {
+            ctx.header("X-Content-Type-Options", "nosniff");
+            ctx.header("X-Frame-Options", "DENY");
+            ctx.header("Referrer-Policy", "strict-origin-when-cross-origin");
+        });
+
+        authRoutes.register(app);
+        apiRoutes.register(app);
+        webRoutes.register(app);
+
+        return app;
+    }
+}

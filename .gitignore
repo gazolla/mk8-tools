@@ -1,0 +1,8 @@
+target/
+storage/
+dependency-reduced-pom.xml
+.env
+*.log
+.idea/
+*.iml
+.DS_Store

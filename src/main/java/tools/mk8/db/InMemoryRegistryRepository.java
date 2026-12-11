@@ -1,0 +1,187 @@
+package tools.mk8.db;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import tools.mk8.model.Models.*;
+
+import java.time.Instant;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
+
+/**
+ * Thread-safe in-memory {@link RegistryRepository} for tests and local no-DB development.
+ */
+public class InMemoryRegistryRepository implements RegistryRepository {
+
+    private static final class StoredPlugin {
+        final String id;
+        final long authorId;
+        String type;
+        String latestVersion;
+        String description;
+        String repositoryUrl;
+        boolean verified;
+        final AtomicLong downloads = new AtomicLong();
+        List<String> tags = List.of();
+        List<String> capabilities = List.of();
+        final Instant createdAt = Instant.now();
+        Instant updatedAt = Instant.now();
+        final List<PluginVersionInfo> versions = new ArrayList<>();
+
+        StoredPlugin(String id, long authorId) {
+            this.id = id;
+            this.authorId = authorId;
+        }
+    }
+
+    private final AtomicLong creatorSeq = new AtomicLong(1);
+    private final Map<Long, Creator> creatorsById = new ConcurrentHashMap<>();
+    private final Map<Long, Long> creatorIdByGithubId = new ConcurrentHashMap<>();
+    private final Map<String, StoredPlugin> plugins = new ConcurrentHashMap<>();
+
+    @Override
+    public boolean isHealthy() {
+        return true;
+    }
+
+    @Override
+    public synchronized Creator upsertCreator(long githubId, String username, String displayName, String avatarUrl, String profileUrl) {
+        Long existingId = creatorIdByGithubId.get(githubId);
+        Instant now = Instant.now();
+        if (existingId != null) {
+            Creator prev = creatorsById.get(existingId);
+            Creator updated = new Creator(existingId, githubId, username, displayName, avatarUrl, profileUrl, prev.createdAt(), now);
+            creatorsById.put(existingId, updated);
+            return updated;
+        }
+        long id = creatorSeq.getAndIncrement();
+        Creator created = new Creator(id, githubId, username, displayName, avatarUrl, profileUrl, now, now);
+        creatorsById.put(id, created);
+        creatorIdByGithubId.put(githubId, id);
+        return created;
+    }
+
+    @Override
+    public Optional<Creator> findCreatorById(long id) {
+        return Optional.ofNullable(creatorsById.get(id));
+    }
+
+    @Override
+    public synchronized PluginPage searchPlugins(PluginFilter filter) {
+        Comparator<StoredPlugin> cmp = "popular".equals(filter.sort())
+                ? Comparator.comparingLong((StoredPlugin p) -> p.downloads.get()).reversed().thenComparing(p -> p.updatedAt, Comparator.reverseOrder())
+                : Comparator.comparing((StoredPlugin p) -> p.updatedAt).reversed();
+
+        List<PluginSummary> matching = plugins.values().stream()
+                .filter(p -> filter.type() == null || filter.type().equals(p.type))
+                .filter(p -> filter.tag() == null || p.tags.contains(filter.tag()))
+                .filter(p -> {
+                    if (filter.author() == null) return true;
+                    Creator c = creatorsById.get(p.authorId);
+                    return c != null && filter.author().equals(c.username());
+                })
+                .filter(p -> {
+                    if (filter.query() == null) return true;
+                    String q = filter.query().toLowerCase(Locale.ROOT);
+                    return p.id.toLowerCase(Locale.ROOT).contains(q)
+                            || p.description.toLowerCase(Locale.ROOT).contains(q)
+                            || p.capabilities.stream().anyMatch(c -> c.toLowerCase(Locale.ROOT).contains(q))
+                            || p.tags.stream().anyMatch(t -> t.toLowerCase(Locale.ROOT).contains(q));
+                })
+                .sorted(cmp)
+                .map(p -> {
+                    Creator c = creatorsById.get(p.authorId);
+                    AuthorSummary author = c != null
+                            ? new AuthorSummary(c.username(), c.avatarUrl(), c.profileUrl())
+                            : new AuthorSummary("unknown", "", "");
+                    return new PluginSummary(
+                            p.id, p.type, p.latestVersion, p.description, author,
+                            p.tags, p.capabilities, p.verified, p.downloads.get(), p.updatedAt
+                    );
+                })
+                .toList();
+
+        long total = matching.size();
+        int from = Math.min((filter.page() - 1) * filter.limit(), matching.size());
+        int to = Math.min(from + filter.limit(), matching.size());
+        return new PluginPage(matching.subList(from, to), total, filter.page(), filter.limit());
+    }
+
+    @Override
+    public synchronized Optional<PluginDetail> findPluginDetail(String id, String requestedVersion) {
+        StoredPlugin p = plugins.get(id);
+        if (p == null || p.versions.isEmpty()) {
+            return Optional.empty();
+        }
+        String target = requestedVersion != null ? requestedVersion : p.latestVersion;
+        PluginVersionInfo selected = p.versions.stream()
+                .filter(v -> v.version().equals(target))
+                .findFirst()
+                .orElse(null);
+        if (selected == null) {
+            return Optional.empty();
+        }
+        Creator c = creatorsById.get(p.authorId);
+        AuthorSummary author = c != null
+                ? new AuthorSummary(c.username(), c.avatarUrl(), c.profileUrl())
+                : new AuthorSummary("unknown", "", "");
+        return Optional.of(new PluginDetail(
+                p.id, p.type, p.latestVersion, p.description, p.repositoryUrl,
+                p.verified, p.downloads.get(), author, selected, List.copyOf(p.versions), null
+        ));
+    }
+
+    @Override
+    public Optional<Long> findPluginAuthorId(String id) {
+        StoredPlugin p = plugins.get(id);
+        return p == null ? Optional.empty() : Optional.of(p.authorId);
+    }
+
+    @Override
+    public synchronized boolean versionExists(String pluginId, String version) {
+        StoredPlugin p = plugins.get(pluginId);
+        return p != null && p.versions.stream().anyMatch(v -> v.version().equals(version));
+    }
+
+    @Override
+    public synchronized void publishPluginVersion(
+            long authorId,
+            String id,
+            String type,
+            String version,
+            String description,
+            String repositoryUrl,
+            List<String> tags,
+            List<String> capabilities,
+            String sha256,
+            long sizeBytes,
+            String storageKey,
+            JsonNode manifest,
+            List<String> files,
+            String changelog
+    ) {
+        StoredPlugin p = plugins.computeIfAbsent(id, k -> new StoredPlugin(id, authorId));
+        p.type = type;
+        p.latestVersion = version;
+        p.description = description;
+        if (repositoryUrl != null && !repositoryUrl.isBlank()) {
+            p.repositoryUrl = repositoryUrl;
+        }
+        p.tags = List.copyOf(tags);
+        p.capabilities = List.copyOf(capabilities);
+        p.updatedAt = Instant.now();
+
+        PluginVersionInfo ver = new PluginVersionInfo(
+                version, sha256, sizeBytes, storageKey, manifest, List.copyOf(files), changelog, Instant.now()
+        );
+        p.versions.add(0, ver);
+    }
+
+    @Override
+    public void incrementDownloads(String pluginId) {
+        StoredPlugin p = plugins.get(pluginId);
+        if (p != null) {
+            p.downloads.incrementAndGet();
+        }
+    }
+}

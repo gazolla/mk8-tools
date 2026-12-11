@@ -1,0 +1,159 @@
+package tools.mk8;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import io.javalin.Javalin;
+import io.javalin.testtools.JavalinTest;
+import okhttp3.MediaType;
+import okhttp3.MultipartBody;
+import okhttp3.RequestBody;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import tools.mk8.config.AppConfig;
+import tools.mk8.db.InMemoryRegistryRepository;
+import tools.mk8.model.Models.Creator;
+import tools.mk8.service.BundleValidatorTest;
+import tools.mk8.service.SessionService;
+import tools.mk8.storage.LocalStorageService;
+
+import java.nio.file.Path;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class ApiIntegrationTest {
+
+    @TempDir
+    Path tempDir;
+
+    private final ObjectMapper mapper = App.createObjectMapper();
+    private final String secret = "0123456789abcdef0123456789abcdef";
+
+    private AppConfig testConfig() {
+        return new AppConfig(
+                0, "http://localhost:8080", "", secret,
+                "cid", "csec", "", "", "", "", "us-east-1", tempDir.toString()
+        );
+    }
+
+    @Test
+    void healthAndWebPagesRespondOk() {
+        InMemoryRegistryRepository repo = new InMemoryRegistryRepository();
+        Javalin app = App.createJavalin(testConfig(), mapper, repo, new LocalStorageService(tempDir));
+
+        JavalinTest.test(app, (server, client) -> {
+            try (var res = client.get("/api/health")) {
+                assertEquals(200, res.code());
+                JsonNode json = mapper.readTree(res.body().string());
+                assertTrue(json.get("ok").asBoolean());
+                assertEquals("up", json.get("db").asText());
+                assertEquals("local", json.get("storage").asText());
+            }
+
+            assertEquals(200, client.get("/").code());
+            assertEquals(200, client.get("/docs").code());
+            assertEquals(200, client.get("/plugins").code());
+            assertEquals(200, client.get("/publish").code());
+        });
+    }
+
+    @Test
+    void publishSearchDownloadAndOwnershipRulesWorkEndToEnd() throws Exception {
+        InMemoryRegistryRepository repo = new InMemoryRegistryRepository();
+        Creator alice = repo.upsertCreator(1001L, "alice", "Alice", "https://example.com/a.png", "https://github.com/alice");
+        Creator bob = repo.upsertCreator(1002L, "bob", "Bob", "https://example.com/b.png", "https://github.com/bob");
+
+        SessionService sessions = new SessionService(secret);
+        String aliceCookie = SessionService.SESSION_COOKIE + "=" + sessions.createSessionToken(alice.id(), alice.username());
+        String bobCookie = SessionService.SESSION_COOKIE + "=" + sessions.createSessionToken(bob.id(), bob.username());
+
+        byte[] bundleV1 = BundleValidatorTest.zipOf(Map.of(
+                "plugin.json", BundleValidatorTest.validToolManifest("weather-tool", "1.0.0", false),
+                "WeatherTool.java", "public class WeatherTool {}",
+                "README.md", "# Weather Tool\n\n<script>alert(1)</script>"
+        ));
+
+        Javalin app = App.createJavalin(testConfig(), mapper, repo, new LocalStorageService(tempDir));
+
+        JavalinTest.test(app, (server, client) -> {
+            // Unauthenticated publish -> 401
+            try (var res = postBundle(client, bundleV1, null)) {
+                assertEquals(401, res.code());
+            }
+
+            // Authenticated publish -> 201
+            String expectedSha;
+            try (var res = postBundle(client, bundleV1, aliceCookie)) {
+                assertEquals(201, res.code());
+                JsonNode json = mapper.readTree(res.body().string());
+                assertEquals("weather-tool", json.get("id").asText());
+                assertEquals("1.0.0", json.get("version").asText());
+                expectedSha = json.get("sha256").asText();
+                assertEquals(64, expectedSha.length());
+            }
+
+            // Duplicate version -> 409 Conflict
+            try (var res = postBundle(client, bundleV1, aliceCookie)) {
+                assertEquals(409, res.code());
+            }
+
+            // Different author trying to publish v1.0.1 of alice's plugin -> 403 Forbidden
+            byte[] bundleV2 = BundleValidatorTest.zipOf(Map.of(
+                    "plugin.json", BundleValidatorTest.validToolManifest("weather-tool", "1.0.1", false),
+                    "WeatherTool.java", "public class WeatherTool {}"
+            ));
+            try (var res = postBundle(client, bundleV2, bobCookie)) {
+                assertEquals(403, res.code());
+            }
+
+            // Search API
+            try (var res = client.get("/api/plugins?q=weather&type=tool")) {
+                assertEquals(200, res.code());
+                JsonNode json = mapper.readTree(res.body().string());
+                assertEquals(1, json.get("total").asLong());
+                assertEquals("weather-tool", json.get("items").get(0).get("id").asText());
+            }
+
+            // Detail API
+            try (var res = client.get("/api/plugins/weather-tool")) {
+                assertEquals(200, res.code());
+                JsonNode json = mapper.readTree(res.body().string());
+                assertEquals("1.0.0", json.get("latestVersion").asText());
+                assertEquals(expectedSha, json.get("version").get("sha256").asText());
+            }
+
+            // Download API + checksum header + download counter increment
+            try (var res = client.get("/api/plugins/weather-tool/download")) {
+                assertEquals(200, res.code());
+                assertEquals("application/zip", res.header("Content-Type"));
+                assertEquals(expectedSha, res.header("X-Checksum-Sha256"));
+                assertArrayEquals(bundleV1, res.body().bytes());
+            }
+
+            try (var res = client.get("/api/plugins/weather-tool")) {
+                JsonNode json = mapper.readTree(res.body().string());
+                assertEquals(1, json.get("downloads").asLong());
+            }
+
+            // Detail HTML page escapes raw <script> in README
+            try (var res = client.get("/plugins/weather-tool")) {
+                assertEquals(200, res.code());
+                String html = res.body().string();
+                assertFalse(html.contains("<script>alert(1)</script>"));
+            }
+        });
+    }
+
+    private static okhttp3.Response postBundle(io.javalin.testtools.HttpClient client, byte[] zipBytes, String cookieHeader) {
+        RequestBody body = new MultipartBody.Builder()
+                .setType(MultipartBody.FORM)
+                .addFormDataPart("bundle", "weather-tool.zip", RequestBody.create(zipBytes, MediaType.parse("application/zip")))
+                .build();
+        return client.request("/api/plugins", req -> {
+            req.post(body);
+            if (cookieHeader != null) {
+                req.header("Cookie", cookieHeader);
+            }
+        });
+    }
+}

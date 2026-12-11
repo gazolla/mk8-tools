@@ -1,0 +1,390 @@
+package tools.mk8.db;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.mk8.model.Models.*;
+
+import javax.sql.DataSource;
+import java.sql.*;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * PostgreSQL implementation of {@link RegistryRepository}.
+ */
+public class PostgresRegistryRepository implements RegistryRepository {
+
+    private final DataSource dataSource;
+    private final ObjectMapper mapper;
+
+    public PostgresRegistryRepository(DataSource dataSource, ObjectMapper mapper) {
+        this.dataSource = dataSource;
+        this.mapper = mapper;
+    }
+
+    @Override
+    public boolean isHealthy() {
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement("SELECT 1");
+             ResultSet rs = ps.executeQuery()) {
+            return rs.next();
+        } catch (SQLException e) {
+            return false;
+        }
+    }
+
+    @Override
+    public Creator upsertCreator(long githubId, String username, String displayName, String avatarUrl, String profileUrl) {
+        String sql = """
+                INSERT INTO creators (github_id, username, display_name, avatar_url, profile_url)
+                VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT (github_id) DO UPDATE SET
+                    username = EXCLUDED.username,
+                    display_name = EXCLUDED.display_name,
+                    avatar_url = EXCLUDED.avatar_url,
+                    profile_url = EXCLUDED.profile_url,
+                    updated_at = NOW()
+                RETURNING id, github_id, username, display_name, avatar_url, profile_url, created_at, updated_at
+                """;
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, githubId);
+            ps.setString(2, username);
+            ps.setString(3, displayName);
+            ps.setString(4, avatarUrl);
+            ps.setString(5, profileUrl);
+            try (ResultSet rs = ps.executeQuery()) {
+                rs.next();
+                return mapCreator(rs);
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Failed to upsert creator", e);
+        }
+    }
+
+    @Override
+    public Optional<Creator> findCreatorById(long id) {
+        String sql = "SELECT id, github_id, username, display_name, avatar_url, profile_url, created_at, updated_at FROM creators WHERE id = ?";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, id);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? Optional.of(mapCreator(rs)) : Optional.empty();
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Failed to find creator", e);
+        }
+    }
+
+    @Override
+    public PluginPage searchPlugins(PluginFilter filter) {
+        StringBuilder where = new StringBuilder(" WHERE 1=1 ");
+        List<Object> params = new ArrayList<>();
+
+        if (filter.query() != null) {
+            where.append(" AND (p.id ILIKE ? OR p.description ILIKE ? OR array_to_string(p.capabilities, ',') ILIKE ? OR array_to_string(p.tags, ',') ILIKE ?) ");
+            String like = "%" + filter.query() + "%";
+            params.add(like);
+            params.add(like);
+            params.add(like);
+            params.add(like);
+        }
+        if (filter.type() != null) {
+            where.append(" AND p.type = ? ");
+            params.add(filter.type());
+        }
+        if (filter.tag() != null) {
+            where.append(" AND ? = ANY(p.tags) ");
+            params.add(filter.tag());
+        }
+        if (filter.author() != null) {
+            where.append(" AND c.username = ? ");
+            params.add(filter.author());
+        }
+
+        String countSql = "SELECT COUNT(*) FROM plugins p JOIN creators c ON p.author_id = c.id " + where;
+        String orderBy = "popular".equals(filter.sort()) ? "p.downloads DESC, p.updated_at DESC" : "p.updated_at DESC";
+        String listSql = """
+                SELECT p.id, p.type, p.latest_version, p.description, p.tags, p.capabilities,
+                       p.verified, p.downloads, p.updated_at,
+                       c.username, c.avatar_url, c.profile_url
+                FROM plugins p
+                JOIN creators c ON p.author_id = c.id
+                """ + where + " ORDER BY " + orderBy + " LIMIT ? OFFSET ?";
+
+        try (Connection conn = dataSource.getConnection()) {
+            long total;
+            try (PreparedStatement ps = conn.prepareStatement(countSql)) {
+                bindParams(ps, params);
+                try (ResultSet rs = ps.executeQuery()) {
+                    rs.next();
+                    total = rs.getLong(1);
+                }
+            }
+
+            List<PluginSummary> items = new ArrayList<>();
+            try (PreparedStatement ps = conn.prepareStatement(listSql)) {
+                List<Object> listParams = new ArrayList<>(params);
+                listParams.add(filter.limit());
+                listParams.add((filter.page() - 1) * filter.limit());
+                bindParams(ps, listParams);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        items.add(new PluginSummary(
+                                rs.getString("id"),
+                                rs.getString("type"),
+                                rs.getString("latest_version"),
+                                rs.getString("description"),
+                                new AuthorSummary(
+                                        rs.getString("username"),
+                                        rs.getString("avatar_url"),
+                                        rs.getString("profile_url")
+                                ),
+                                readTextArray(rs, "tags"),
+                                readTextArray(rs, "capabilities"),
+                                rs.getBoolean("verified"),
+                                rs.getLong("downloads"),
+                                rs.getTimestamp("updated_at").toInstant()
+                        ));
+                    }
+                }
+            }
+            return new PluginPage(items, total, filter.page(), filter.limit());
+        } catch (SQLException e) {
+            throw new IllegalStateException("Failed to search plugins", e);
+        }
+    }
+
+    @Override
+    public Optional<PluginDetail> findPluginDetail(String id, String requestedVersion) {
+        String pluginSql = """
+                SELECT p.id, p.type, p.latest_version, p.description, p.repository_url, p.verified, p.downloads,
+                       c.username, c.avatar_url, c.profile_url
+                FROM plugins p
+                JOIN creators c ON p.author_id = c.id
+                WHERE p.id = ?
+                """;
+        String versionsSql = """
+                SELECT version, sha256, size_bytes, storage_key, manifest_json, files, changelog, created_at
+                FROM plugin_versions
+                WHERE plugin_id = ?
+                ORDER BY created_at DESC
+                """;
+
+        try (Connection conn = dataSource.getConnection()) {
+            String pId;
+            String type;
+            String latestVersion;
+            String description;
+            String repositoryUrl;
+            boolean verified;
+            long downloads;
+            AuthorSummary author;
+
+            try (PreparedStatement ps = conn.prepareStatement(pluginSql)) {
+                ps.setString(1, id);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (!rs.next()) {
+                        return Optional.empty();
+                    }
+                    pId = rs.getString("id");
+                    type = rs.getString("type");
+                    latestVersion = rs.getString("latest_version");
+                    description = rs.getString("description");
+                    repositoryUrl = rs.getString("repository_url");
+                    verified = rs.getBoolean("verified");
+                    downloads = rs.getLong("downloads");
+                    author = new AuthorSummary(
+                            rs.getString("username"),
+                            rs.getString("avatar_url"),
+                            rs.getString("profile_url")
+                    );
+                }
+            }
+
+            List<PluginVersionInfo> versions = new ArrayList<>();
+            try (PreparedStatement ps = conn.prepareStatement(versionsSql)) {
+                ps.setString(1, id);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        JsonNode manifest = mapper.readTree(rs.getString("manifest_json"));
+                        versions.add(new PluginVersionInfo(
+                                rs.getString("version"),
+                                rs.getString("sha256"),
+                                rs.getLong("size_bytes"),
+                                rs.getString("storage_key"),
+                                manifest,
+                                readTextArray(rs, "files"),
+                                rs.getString("changelog"),
+                                rs.getTimestamp("created_at").toInstant()
+                        ));
+                    }
+                }
+            }
+
+            if (versions.isEmpty()) {
+                return Optional.empty();
+            }
+            String target = requestedVersion != null ? requestedVersion : latestVersion;
+            PluginVersionInfo selected = versions.stream()
+                    .filter(v -> v.version().equals(target))
+                    .findFirst()
+                    .orElse(null);
+            if (selected == null) {
+                return Optional.empty();
+            }
+
+            return Optional.of(new PluginDetail(
+                    pId, type, latestVersion, description, repositoryUrl,
+                    verified, downloads, author, selected, versions, null
+            ));
+        } catch (Exception e) {
+            throw new IllegalStateException("Failed to fetch plugin detail", e);
+        }
+    }
+
+    @Override
+    public Optional<Long> findPluginAuthorId(String id) {
+        String sql = "SELECT author_id FROM plugins WHERE id = ?";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, id);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? Optional.of(rs.getLong(1)) : Optional.empty();
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Failed to check plugin author", e);
+        }
+    }
+
+    @Override
+    public boolean versionExists(String pluginId, String version) {
+        String sql = "SELECT 1 FROM plugin_versions WHERE plugin_id = ? AND version = ?";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, pluginId);
+            ps.setString(2, version);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Failed to check plugin version", e);
+        }
+    }
+
+    @Override
+    public void publishPluginVersion(
+            long authorId,
+            String id,
+            String type,
+            String version,
+            String description,
+            String repositoryUrl,
+            List<String> tags,
+            List<String> capabilities,
+            String sha256,
+            long sizeBytes,
+            String storageKey,
+            JsonNode manifest,
+            List<String> files,
+            String changelog
+    ) {
+        String upsertPlugin = """
+                INSERT INTO plugins (id, author_id, type, description, latest_version, repository_url, tags, capabilities)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT (id) DO UPDATE SET
+                    type = EXCLUDED.type,
+                    description = EXCLUDED.description,
+                    latest_version = EXCLUDED.latest_version,
+                    repository_url = COALESCE(EXCLUDED.repository_url, plugins.repository_url),
+                    tags = EXCLUDED.tags,
+                    capabilities = EXCLUDED.capabilities,
+                    updated_at = NOW()
+                """;
+        String insertVersion = """
+                INSERT INTO plugin_versions (plugin_id, version, sha256, size_bytes, storage_key, manifest_json, files, changelog)
+                VALUES (?, ?, ?, ?, ?, ?::jsonb, ?, ?)
+                """;
+
+        try (Connection conn = dataSource.getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                try (PreparedStatement ps = conn.prepareStatement(upsertPlugin)) {
+                    ps.setString(1, id);
+                    ps.setLong(2, authorId);
+                    ps.setString(3, type);
+                    ps.setString(4, description);
+                    ps.setString(5, version);
+                    ps.setString(6, repositoryUrl);
+                    ps.setArray(7, conn.createArrayOf("text", tags.toArray(String[]::new)));
+                    ps.setArray(8, conn.createArrayOf("text", capabilities.toArray(String[]::new)));
+                    ps.executeUpdate();
+                }
+
+                try (PreparedStatement ps = conn.prepareStatement(insertVersion)) {
+                    ps.setString(1, id);
+                    ps.setString(2, version);
+                    ps.setString(3, sha256);
+                    ps.setLong(4, sizeBytes);
+                    ps.setString(5, storageKey);
+                    ps.setString(6, mapper.writeValueAsString(manifest));
+                    ps.setArray(7, conn.createArrayOf("text", files.toArray(String[]::new)));
+                    ps.setString(8, changelog);
+                    ps.executeUpdate();
+                }
+
+                conn.commit();
+            } catch (Exception e) {
+                conn.rollback();
+                throw e;
+            } finally {
+                conn.setAutoCommit(true);
+            }
+        } catch (Exception e) {
+            throw new IllegalStateException("Failed to publish plugin version", e);
+        }
+    }
+
+    @Override
+    public void incrementDownloads(String pluginId) {
+        String sql = "UPDATE plugins SET downloads = downloads + 1 WHERE id = ?";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, pluginId);
+            ps.executeUpdate();
+        } catch (SQLException e) {
+            throw new IllegalStateException("Failed to increment downloads", e);
+        }
+    }
+
+    private static Creator mapCreator(ResultSet rs) throws SQLException {
+        return new Creator(
+                rs.getLong("id"),
+                rs.getLong("github_id"),
+                rs.getString("username"),
+                rs.getString("display_name"),
+                rs.getString("avatar_url"),
+                rs.getString("profile_url"),
+                rs.getTimestamp("created_at").toInstant(),
+                rs.getTimestamp("updated_at").toInstant()
+        );
+    }
+
+    private static void bindParams(PreparedStatement ps, List<Object> params) throws SQLException {
+        for (int i = 0; i < params.size(); i++) {
+            ps.setObject(i + 1, params.get(i));
+        }
+    }
+
+    private static List<String> readTextArray(ResultSet rs, String col) throws SQLException {
+        Array arr = rs.getArray(col);
+        if (arr == null) {
+            return List.of();
+        }
+        String[] values = (String[]) arr.getArray();
+        return values == null ? List.of() : Arrays.asList(values);
+    }
+}

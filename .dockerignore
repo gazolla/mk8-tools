@@ -1,0 +1,6 @@
+target/
+storage/
+.git/
+.env
+*.log
+.idea/

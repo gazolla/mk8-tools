@@ -1,0 +1,105 @@
+package tools.mk8.model;
+
+import com.fasterxml.jackson.databind.JsonNode;
+
+import java.time.Instant;
+import java.util.List;
+
+/**
+ * Domain records for mk8-tools registry.
+ */
+public final class Models {
+
+    private Models() {}
+
+    public record Creator(
+            long id,
+            long githubId,
+            String username,
+            String displayName,
+            String avatarUrl,
+            String profileUrl,
+            Instant createdAt,
+            Instant updatedAt
+    ) {}
+
+    public record AuthorSummary(
+            String username,
+            String avatarUrl,
+            String profileUrl
+    ) {}
+
+    public record PluginSummary(
+            String id,
+            String type,
+            String latestVersion,
+            String description,
+            AuthorSummary author,
+            List<String> tags,
+            List<String> capabilities,
+            boolean verified,
+            long downloads,
+            Instant updatedAt
+    ) {}
+
+    public record PluginVersionInfo(
+            String version,
+            String sha256,
+            long sizeBytes,
+            String storageKey,
+            JsonNode manifest,
+            List<String> files,
+            String changelog,
+            Instant createdAt
+    ) {}
+
+    public record PluginDetail(
+            String id,
+            String type,
+            String latestVersion,
+            String description,
+            String repositoryUrl,
+            boolean verified,
+            long downloads,
+            AuthorSummary author,
+            PluginVersionInfo version,
+            List<PluginVersionInfo> versions,
+            String readmeContent
+    ) {}
+
+    public record PluginPage(
+            List<PluginSummary> items,
+            long total,
+            int page,
+            int limit
+    ) {}
+
+    public record PluginFilter(
+            String query,
+            String type,
+            String tag,
+            String author,
+            String sort,
+            int page,
+            int limit
+    ) {
+        public static PluginFilter normalized(String query, String type, String tag, String author, String sort, Integer page, Integer limit) {
+            int p = page == null || page < 1 ? 1 : page;
+            int l = limit == null || limit < 1 ? 20 : Math.min(limit, 100);
+            String s = "popular".equalsIgnoreCase(sort) ? "popular" : "recent";
+            return new PluginFilter(
+                    blankToNull(query),
+                    blankToNull(type),
+                    blankToNull(tag),
+                    blankToNull(author),
+                    s,
+                    p,
+                    l
+            );
+        }
+
+        private static String blankToNull(String val) {
+            return val == null || val.isBlank() ? null : val.trim();
+        }
+    }
+}
