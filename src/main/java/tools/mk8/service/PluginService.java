@@ -84,6 +84,14 @@ public class PluginService {
         return repository.getStats(pluginId);
     }
 
+    public void recordInstallerDownload(String kind, String country, String region, String clientType) {
+        repository.recordInstallerDownload(kind, country, region, clientType);
+    }
+
+    public InstallerStats getInstallerStats() {
+        return repository.getInstallerStats();
+    }
+
     public PublishResult publish(long authorId, byte[] zipBytes, String repositoryUrl, String changelog) {
         BundleValidator.ValidatedBundle bundle = validator.validate(zipBytes);
 

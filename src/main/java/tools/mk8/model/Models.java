@@ -91,6 +91,13 @@ public final class Models {
             Map<String, Long> byClient
     ) {}
 
+    public record InstallerStats(
+            long total,
+            Map<String, Long> byKind,
+            Map<String, Long> byCountry,
+            Map<String, Long> byClient
+    ) {}
+
     public record PluginFilter(
             String query,
             String type,

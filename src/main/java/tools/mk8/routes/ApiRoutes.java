@@ -54,6 +54,7 @@ public class ApiRoutes {
     public void register(Javalin app) {
         app.get("/api/health", this::health);
         app.get("/api/stats", this::globalStats);
+        app.get("/api/stats/installers", this::installerStats);
         app.get("/api/plugins", this::listPlugins);
         app.get("/api/plugins/{id}", this::getPlugin);
         app.get("/api/plugins/{id}/stats", this::pluginStats);
@@ -146,6 +147,10 @@ public class ApiRoutes {
         ctx.json(pluginService.getStats(null));
     }
 
+    private void installerStats(Context ctx) {
+        ctx.json(pluginService.getInstallerStats());
+    }
+
     private void pluginStats(Context ctx) {
         String id = ctx.pathParam("id");
         if (repository.findPluginDetail(id, null).isEmpty()) {
@@ -160,9 +165,9 @@ public class ApiRoutes {
             ctx.status(HttpStatus.TOO_MANY_REQUESTS).json(Map.of("error", "Rate limit exceeded"));
             return;
         }
-        String country = sanitizeHeaderTag(firstNonBlank(ctx.header("CF-IPCountry"), ctx.header("X-Country-Code")), 8);
-        String region = sanitizeHeaderTag(firstNonBlank(ctx.header("CF-Region-Code"), ctx.header("CF-Region")), 32);
-        String clientType = classifyClient(ctx.userAgent());
+        String country = RequestMeta.country(ctx);
+        String region = RequestMeta.region(ctx);
+        String clientType = RequestMeta.clientType(ctx);
         Optional<PluginService.DownloadBundle> bundleOpt = pluginService.download(id, version, country, region, clientType);
         if (bundleOpt.isEmpty()) {
             ctx.status(HttpStatus.NOT_FOUND).json(Map.of("error", "Plugin bundle not found"));
@@ -250,27 +255,5 @@ public class ApiRoutes {
         } catch (IOException e) {
             ctx.status(HttpStatus.BAD_REQUEST).json(Map.of("error", "Failed to read uploaded bundle"));
         }
-    }
-
-    private static String classifyClient(String ua) {
-        if (ua == null || ua.isBlank()) return "unknown";
-        String lower = ua.toLowerCase();
-        if (lower.contains("kiwi") || lower.contains("mk8")) return "Kiwi";
-        if (lower.contains("curl")) return "curl";
-        if (lower.contains("java")) return "Java";
-        if (lower.contains("mozilla") || lower.contains("chrome") || lower.contains("safari") || lower.contains("firefox")) return "Browser";
-        return "Other";
-    }
-
-    private static String sanitizeHeaderTag(String raw, int maxLen) {
-        if (raw == null || raw.isBlank()) return null;
-        String clean = raw.trim().replaceAll("[^a-zA-Z0-9_-]", "");
-        if (clean.isEmpty()) return null;
-        return clean.length() > maxLen ? clean.substring(0, maxLen) : clean;
-    }
-
-    private static String firstNonBlank(String a, String b) {
-        if (a != null && !a.isBlank()) return a;
-        return b != null && !b.isBlank() ? b : null;
     }
 }

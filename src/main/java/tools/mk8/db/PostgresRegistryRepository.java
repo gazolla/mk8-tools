@@ -429,6 +429,40 @@ public class PostgresRegistryRepository implements RegistryRepository {
         }
     }
 
+    @Override
+    public void recordInstallerDownload(String kind, String country, String region, String clientType) {
+        String sql = "INSERT INTO installer_downloads (kind, country, region, client_type) VALUES (?, ?, ?, ?)";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, kind);
+            ps.setString(2, country);
+            ps.setString(3, region);
+            ps.setString(4, clientType);
+            ps.executeUpdate();
+        } catch (SQLException e) {
+            throw new IllegalStateException("Failed to record installer download", e);
+        }
+    }
+
+    @Override
+    public InstallerStats getInstallerStats() {
+        try (Connection conn = dataSource.getConnection()) {
+            long total = 0;
+            try (PreparedStatement ps = conn.prepareStatement("SELECT COUNT(*) FROM installer_downloads");
+                 ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    total = rs.getLong(1);
+                }
+            }
+            Map<String, Long> byKind = queryCounts(conn, "SELECT kind AS k, COUNT(*) AS c FROM installer_downloads GROUP BY k ORDER BY c DESC", null);
+            Map<String, Long> byCountry = queryCounts(conn, "SELECT COALESCE(country, 'unknown') AS k, COUNT(*) AS c FROM installer_downloads GROUP BY k ORDER BY c DESC LIMIT 20", null);
+            Map<String, Long> byClient = queryCounts(conn, "SELECT COALESCE(client_type, 'unknown') AS k, COUNT(*) AS c FROM installer_downloads GROUP BY k ORDER BY c DESC LIMIT 10", null);
+            return new InstallerStats(total, byKind, byCountry, byClient);
+        } catch (SQLException e) {
+            throw new IllegalStateException("Failed to fetch installer stats", e);
+        }
+    }
+
     private static Map<String, Long> queryCounts(Connection conn, String sql, String pluginId) throws SQLException {
         Map<String, Long> out = new LinkedHashMap<>();
         try (PreparedStatement ps = conn.prepareStatement(sql)) {

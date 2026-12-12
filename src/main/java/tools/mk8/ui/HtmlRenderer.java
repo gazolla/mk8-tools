@@ -1331,7 +1331,7 @@ Output: %s</code></pre>
                     <div id="panel-zip" role="tabpanel" aria-labelledby="tab-zip" hidden>
                       <p>Download the MK8 + Kiwi archive, extract it, and run <code>jbang projects/Kiwi/Start.java</code>.</p>
                       <div class="actions-row">
-                        <a class="btn btn-primary" href="https://github.com/gazolla/MK8/archive/refs/heads/main.zip">Download MK8 + Kiwi (.zip)</a>
+                        <a class="btn btn-primary" href="/download/mk8-kiwi.zip">Download MK8 + Kiwi (.zip)</a>
                       </div>
                     </div>
                     <span id="copy-install-status" class="visually-hidden" aria-live="polite"></span>
@@ -1441,7 +1441,7 @@ jbang ~/.mk8/projects/Kiwi/Start.java --no-onboard</code></pre>
                     <div id="panel-zip" role="tabpanel" aria-labelledby="tab-zip" hidden>
                       <p>Baixe o arquivo do MK8 + Kiwi, extraia e execute <code>jbang projects/Kiwi/Start.java</code>.</p>
                       <div class="actions-row">
-                        <a class="btn btn-primary" href="https://github.com/gazolla/MK8/archive/refs/heads/main.zip">Baixar MK8 + Kiwi (.zip)</a>
+                        <a class="btn btn-primary" href="/download/mk8-kiwi.zip">Baixar MK8 + Kiwi (.zip)</a>
                       </div>
                     </div>
                     <span id="copy-install-status" class="visually-hidden" aria-live="polite"></span>

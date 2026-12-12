@@ -35,12 +35,14 @@ public class InMemoryRegistryRepository implements RegistryRepository {
     }
 
     private record DownloadEvent(String pluginId, String version, String country, String clientType) {}
+    private record InstallerEvent(String kind, String country, String clientType) {}
 
     private final AtomicLong creatorSeq = new AtomicLong(1);
     private final Map<Long, Creator> creatorsById = new ConcurrentHashMap<>();
     private final Map<Long, Long> creatorIdByGithubId = new ConcurrentHashMap<>();
     private final Map<String, StoredPlugin> plugins = new ConcurrentHashMap<>();
     private final List<DownloadEvent> downloadEvents = Collections.synchronizedList(new ArrayList<>());
+    private final List<InstallerEvent> installerEvents = Collections.synchronizedList(new ArrayList<>());
 
     @Override
     public boolean isHealthy() {
@@ -218,6 +220,32 @@ public class InMemoryRegistryRepository implements RegistryRepository {
             }
         }
         return new DownloadStats(totalPlugins, totalDownloads, byCountry, byClient);
+    }
+
+    @Override
+    public void recordInstallerDownload(String kind, String country, String region, String clientType) {
+        installerEvents.add(new InstallerEvent(
+                kind,
+                country != null && !country.isBlank() ? country : "unknown",
+                clientType != null && !clientType.isBlank() ? clientType : "unknown"
+        ));
+    }
+
+    @Override
+    public InstallerStats getInstallerStats() {
+        Map<String, Long> byKind = new LinkedHashMap<>();
+        Map<String, Long> byCountry = new LinkedHashMap<>();
+        Map<String, Long> byClient = new LinkedHashMap<>();
+        long total;
+        synchronized (installerEvents) {
+            total = installerEvents.size();
+            for (InstallerEvent ev : installerEvents) {
+                byKind.merge(ev.kind(), 1L, Long::sum);
+                byCountry.merge(ev.country(), 1L, Long::sum);
+                byClient.merge(ev.clientType(), 1L, Long::sum);
+            }
+        }
+        return new InstallerStats(total, byKind, byCountry, byClient);
     }
 
     // ── Publishing tokens ────────────────────────────────────────────────────

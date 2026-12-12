@@ -50,6 +50,12 @@ public interface RegistryRepository {
 
     DownloadStats getStats(String pluginId);
 
+    default void recordInstallerDownload(String kind, String country, String region, String clientType) {}
+
+    default InstallerStats getInstallerStats() {
+        return new InstallerStats(0, java.util.Map.of(), java.util.Map.of(), java.util.Map.of());
+    }
+
     // ── Publishing tokens (only their SHA-256 is stored) ─────────────────────
 
     ApiToken createApiToken(long creatorId, String name, String prefix, String tokenHash);

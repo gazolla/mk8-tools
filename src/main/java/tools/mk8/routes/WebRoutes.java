@@ -84,9 +84,16 @@ public class WebRoutes {
         app.get("/lang/{code}", this::switchLang);
         app.get("/install.ps1", this::installPs1);
         app.get("/install.sh", this::installSh);
+        app.get("/download/mk8-kiwi.zip", this::downloadKiwiZip);
+    }
+
+    private void downloadKiwiZip(Context ctx) {
+        pluginService.recordInstallerDownload("zip", RequestMeta.country(ctx), RequestMeta.region(ctx), RequestMeta.clientType(ctx));
+        ctx.redirect("https://github.com/gazolla/MK8/archive/refs/heads/main.zip");
     }
 
     private void installPs1(Context ctx) {
+        pluginService.recordInstallerDownload("ps1", RequestMeta.country(ctx), RequestMeta.region(ctx), RequestMeta.clientType(ctx));
         ctx.contentType("text/plain; charset=utf-8").result("""
                 $ErrorActionPreference = "Stop"
                 Write-Host "Installing MK8 & Kiwi..." -ForegroundColor Cyan
@@ -138,6 +145,7 @@ public class WebRoutes {
     }
 
     private void installSh(Context ctx) {
+        pluginService.recordInstallerDownload("sh", RequestMeta.country(ctx), RequestMeta.region(ctx), RequestMeta.clientType(ctx));
         ctx.contentType("text/plain; charset=utf-8").result("""
                 #!/usr/bin/env bash
                 set -euo pipefail

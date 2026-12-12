@@ -83,6 +83,13 @@ class ApiIntegrationTest {
                 assertEquals(200, res.code());
                 assertTrue(res.body().string().contains("jbang"));
             }
+            try (var res = client.get("/api/stats/installers")) {
+                assertEquals(200, res.code());
+                JsonNode json = mapper.readTree(res.body().string());
+                assertEquals(2, json.get("total").asLong());
+                assertEquals(1, json.get("byKind").get("ps1").asLong());
+                assertEquals(1, json.get("byKind").get("sh").asLong());
+            }
             try (var res = client.get("/docs")) {
                 assertEquals(200, res.code());
             }
