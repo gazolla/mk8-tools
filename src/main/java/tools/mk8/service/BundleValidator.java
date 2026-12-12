@@ -24,6 +24,7 @@ public class BundleValidator {
     public static final int MAX_ENTRIES = 200;
 
     private static final Pattern ID_PATTERN = Pattern.compile("^[a-z0-9][a-z0-9-]{1,62}$");
+    private static final Pattern PLATFORM_PATTERN = Pattern.compile("^(>=)?\\s*\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.-]+)?$");
     private static final Pattern SEMVER_PATTERN = Pattern.compile(
             "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-([0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*))?(?:\\+([0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*))?$"
     );
@@ -371,7 +372,12 @@ public class BundleValidator {
             return;
         }
         if (!requires.isObject()) {
-            throw new ValidationException("'requires' in plugin.json must be an object with 'plugins' and/or 'capabilities'.");
+            throw new ValidationException("'requires' in plugin.json must be an object with 'platform', 'plugins' and/or 'capabilities'.");
+        }
+        JsonNode platform = requires.get("platform");
+        if (platform != null && !platform.isNull()
+                && (!platform.isTextual() || !PLATFORM_PATTERN.matcher(platform.asText().trim()).matches())) {
+            throw new ValidationException("'requires.platform' must be the minimum MK8 platform version, e.g. \">=1.0.0\".");
         }
         JsonNode plugins = requires.get("plugins");
         if (plugins != null && !plugins.isNull()) {

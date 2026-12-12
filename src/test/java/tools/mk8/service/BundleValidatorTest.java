@@ -113,6 +113,13 @@ public class BundleValidatorTest {
                 "README.md", "# Planner Agent"
         ));
         assertThrows(BundleValidator.ValidationException.class, () -> validator.validate(invalidZip));
+
+        String withPlatform = validManifest.replace("\"requires\": {", "\"requires\": {\n    \"platform\": \">=1.0.0\",");
+        assertEquals("planner", validator.validate(zipOf(Map.of(
+                "plugin.json", withPlatform, "persona.md", "# Planner", "README.md", "# Planner Agent"))).id());
+        String badPlatform = withPlatform.replace("\">=1.0.0\"", "\"latest\"");
+        assertThrows(BundleValidator.ValidationException.class, () -> validator.validate(zipOf(Map.of(
+                "plugin.json", badPlatform, "persona.md", "# Planner", "README.md", "# Planner Agent"))));
     }
 
     @Test

@@ -780,6 +780,12 @@ Output: %s</code></pre>
         sb.append("<section style=\"margin-block: 1.5rem;\"><h2>")
                 .append(t(lang, "Required Plugins &amp; Capabilities", "Plugins &amp; Capabilities Requeridos"))
                 .append("</h2><div class=\"card\">");
+        JsonNode platform = requires.get("platform");
+        if (platform != null && platform.isTextual() && !platform.asText().isBlank()) {
+            String min = platform.asText().trim().replaceFirst("^>=\\s*", "");
+            sb.append("<p><strong>").append(t(lang, "MK8 platform:", "Plataforma MK8:")).append("</strong> <code class=\"badge\">")
+                    .append(esc(min)).append(t(lang, " or newer", " ou mais nova")).append("</code></p>");
+        }
         JsonNode plugins = requires.get("plugins");
         if (plugins != null && plugins.isArray() && !plugins.isEmpty()) {
             sb.append("<p><strong>").append(t(lang, "Plugins:", "Plugins:")).append("</strong> ");
