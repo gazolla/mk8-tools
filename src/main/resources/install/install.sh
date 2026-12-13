@@ -41,7 +41,7 @@ fi
 
 # -- An installation from before the platform/instance split -------------------
 if [ -d "$MK8_HOME/.git" ]; then
-  fail "An older MK8 installation is at $MK8_HOME (MK8 and Kiwi in one folder). This installer does not migrate it yet: see https://mk8.tools/install."
+  fail "An older MK8 installation is at $MK8_HOME (MK8 and Kiwi in one folder). To reinstall, move it away (or delete it), keeping what you want from its projects/Kiwi, and run this again."
 fi
 
 # -- The platform at its latest release ----------------------------------------

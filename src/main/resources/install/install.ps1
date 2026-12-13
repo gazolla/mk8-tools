@@ -63,7 +63,7 @@ if (-not (Get-Command jbang -ErrorAction SilentlyContinue)) {
 
 # -- An installation from before the platform/instance split ------------------
 if (Test-Path (Join-Path $mk8Home ".git")) {
-    Fail "An older MK8 installation is at $mk8Home (MK8 and Kiwi in one folder). This installer does not migrate it yet: see https://mk8.tools/install."
+    Fail "An older MK8 installation is at $mk8Home (MK8 and Kiwi in one folder). To reinstall, move it away (or delete it), keeping what you want from its projects\Kiwi, and run this again."
 }
 
 # -- The platform at its latest release ---------------------------------------
