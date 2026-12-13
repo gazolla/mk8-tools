@@ -1,5 +1,7 @@
 package tools.mk8.service;
 
+import com.fasterxml.jackson.databind.JsonNode;
+
 import tools.mk8.db.RegistryRepository;
 import tools.mk8.model.Models.*;
 import tools.mk8.storage.StorageService;
@@ -98,6 +100,15 @@ public class PluginService {
         Optional<Long> existingOwner = repository.findPluginAuthorId(bundle.id());
         if (existingOwner.isPresent() && existingOwner.get() != authorId) {
             throw new ForbiddenException("Plugin '" + bundle.id() + "' is owned by another creator.");
+        }
+
+        JsonNode derivedFrom = bundle.manifest().get("derivedFrom");
+        if (derivedFrom != null && derivedFrom.isTextual()) {
+            String s = derivedFrom.asText().trim();
+            int at = s.lastIndexOf('@');
+            if (repository.findPluginDetail(s.substring(0, at), s.substring(at + 1)).isEmpty()) {
+                throw new BundleValidator.ValidationException("'derivedFrom': " + s + " is not published on mk8.tools.");
+            }
         }
 
         if (repository.versionExists(bundle.id(), bundle.version())) {

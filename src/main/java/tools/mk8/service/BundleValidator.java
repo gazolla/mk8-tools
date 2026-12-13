@@ -211,6 +211,7 @@ public class BundleValidator {
 
         List<String> sortedFiles = files.keySet().stream().sorted().toList();
         validateRequires(manifest.get("requires"));
+        validateDerivedFrom(manifest.get("derivedFrom"), id);
         String sha256 = sha256Hex(zipBytes);
 
         return new ValidatedBundle(
@@ -373,6 +374,26 @@ public class BundleValidator {
             if (!anyJava) {
                 throw new ValidationException("Tool/system plugins must include a .java source file.");
             }
+        }
+    }
+
+    /**
+     * A derivative names the plugin version it was made from: "researcher@1.2.0". It must be
+     * another plugin (a new version of one's own plugin is not a derivative); that the original is
+     * published is checked when publishing ({@link PluginService}).
+     */
+    private static void validateDerivedFrom(JsonNode derivedFrom, String id) {
+        if (derivedFrom == null || derivedFrom.isNull()) {
+            return;
+        }
+        String s = derivedFrom.isTextual() ? derivedFrom.asText().trim() : "";
+        int at = s.lastIndexOf('@');
+        String origin = at < 0 ? s : s.substring(0, at), version = at < 0 ? "" : s.substring(at + 1);
+        if (!ID_PATTERN.matcher(origin).matches() || !SEMVER_PATTERN.matcher(version).matches()) {
+            throw new ValidationException("'derivedFrom' in plugin.json must name the original as \"id@version\", e.g. \"researcher@1.2.0\".");
+        }
+        if (origin.equals(id)) {
+            throw new ValidationException("'derivedFrom' names the plugin itself: a new version of a plugin is not a derivative of it.");
         }
     }
 

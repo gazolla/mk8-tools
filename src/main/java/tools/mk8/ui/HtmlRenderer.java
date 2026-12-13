@@ -422,6 +422,7 @@ Output: %s</code></pre>
                       <span>%d downloads</span>
                       <span>SHA-256: <code>%s</code></span>
                     </div>
+                    %s
                     <div class="actions-row">
                       <a class="btn btn-primary" href="%s">%s (v%s)</a>
                       %s
@@ -471,6 +472,7 @@ Output: %s</code></pre>
                 esc(d.author().username()),
                 d.downloads(),
                 esc(v.sha256()),
+                derivedFromLine(v.manifest().get("derivedFrom"), lang),
                 downloadPath, t(lang, "Download .zip", "Baixar .zip"), esc(v.version()),
                 repoLink,
                 t(lang, "Install in Kiwi", "Instalação no Kiwi"),
@@ -908,6 +910,17 @@ Output: %s</code></pre>
                 t(lang, "Privacy", "Privacidade"),
                 t(lang, "Security", "Segurança")
         );
+    }
+
+    /** "Derived from x@1.2.0", linked to the original's version; empty for a plugin of its own. */
+    private static String derivedFromLine(JsonNode derivedFrom, Lang lang) {
+        if (derivedFrom == null || !derivedFrom.isTextual() || derivedFrom.asText().lastIndexOf('@') < 1) {
+            return "";
+        }
+        String s = derivedFrom.asText().trim();
+        int at = s.lastIndexOf('@');
+        return "<p class=\"derived-from\">" + t(lang, "Derived from", "Derivado de") + " <a href=\"/plugins/" + esc(s.substring(0, at))
+                + "?version=" + esc(s.substring(at + 1)) + "\"><code>" + esc(s) + "</code></a></p>";
     }
 
     private static String renderRequiresSection(JsonNode requires, Lang lang) {

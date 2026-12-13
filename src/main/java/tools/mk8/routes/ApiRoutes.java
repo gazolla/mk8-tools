@@ -269,6 +269,9 @@ public class ApiRoutes {
         response.put("type", d.type());
         response.put("latestVersion", d.latestVersion());
         response.put("description", d.description());
+        if (v.manifest().path("derivedFrom").isTextual()) {
+            response.put("derivedFrom", v.manifest().get("derivedFrom").asText());   // the original, "id@version"
+        }
         response.put("repositoryUrl", d.repositoryUrl());
         response.put("verified", d.verified());
         response.put("downloads", d.downloads());
