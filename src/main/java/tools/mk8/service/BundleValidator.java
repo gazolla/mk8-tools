@@ -1,6 +1,7 @@
 package tools.mk8.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.io.ByteArrayInputStream;
@@ -144,8 +145,16 @@ public class BundleValidator {
 
         boolean hasSecrets = hasNonEmptySecrets(manifest.get("secrets"));
         JsonNode capsNode = manifest.get("capabilities");
-        if (capsNode == null || !capsNode.isArray() || capsNode.isEmpty()) {
-            throw new ValidationException("plugin.json must declare a non-empty 'capabilities' array.");
+        // A system plugin may offer no capability: a channel (a terminal console), an observer
+        // (a dashboard), a scheduler (a heartbeat). Tools and agents must offer at least one.
+        boolean noneAllowed = "system".equals(type);
+        if (capsNode == null || capsNode.isNull()) {
+            if (!noneAllowed) throw new ValidationException("plugin.json must declare a non-empty 'capabilities' array (only a system plugin may offer none).");
+            capsNode = JsonNodeFactory.instance.arrayNode();
+        }
+        if (!capsNode.isArray() || (capsNode.isEmpty() && !noneAllowed)) {
+            throw new ValidationException("plugin.json must declare a non-empty 'capabilities' array"
+                    + (noneAllowed ? "." : " (only a system plugin may offer none)."));
         }
 
         List<String> capNames = new ArrayList<>();

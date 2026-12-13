@@ -192,6 +192,36 @@ public class BundleValidatorTest {
         assertThrows(BundleValidator.ValidationException.class, () -> validator.validate(zip));
     }
 
+    @Test
+    void acceptsSystemPluginWithoutCapabilitiesButNotATool() throws IOException {
+        String observer = """
+                {"id":"dashboard","type":"system","version":"1.0.0","description":"Watches the system.",
+                 "launch":{"name":"Dashboard","command":["jbang","DashboardPlugin.java"]},"observe":true}""";
+        byte[] zip = zipOf(Map.of(
+                "plugin.json", observer,
+                "DashboardPlugin.java", "public class DashboardPlugin {}",
+                "README.md", "# Dashboard"
+        ));
+        BundleValidator.ValidatedBundle result = validator.validate(zip);
+        assertEquals("system", result.type());
+        assertTrue(result.capabilities().isEmpty());
+
+        byte[] emptyArray = zipOf(Map.of(
+                "plugin.json", observer.replace("\"observe\":true", "\"observe\":true,\"capabilities\":[]"),
+                "DashboardPlugin.java", "public class DashboardPlugin {}",
+                "README.md", "# Dashboard"
+        ));
+        assertTrue(validator.validate(emptyArray).capabilities().isEmpty());
+
+        byte[] tool = zipOf(Map.of(
+                "plugin.json", observer.replace("\"system\"", "\"tool\""),
+                "DashboardPlugin.java", "public class DashboardPlugin {}",
+                "README.md", "# Dashboard"
+        ));
+        var e = assertThrows(BundleValidator.ValidationException.class, () -> validator.validate(tool));
+        assertTrue(e.getMessage().contains("only a system plugin may offer none"), e.getMessage());
+    }
+
     public static String validToolManifest(String id, String version, boolean idempotentWithSecretsMissingScope) {
         String secretsBlock = idempotentWithSecretsMissingScope
                 ? "\"secrets\": [\"API_KEY\"],"
