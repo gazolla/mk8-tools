@@ -61,13 +61,17 @@ class ApiIntegrationTest {
                 assertTrue(html.contains("<html lang=\"en\">"));
                 assertTrue(html.contains("Explore plugins"));
                 assertTrue(html.contains("MK8 MicroKernel"));
+                assertTrue(html.contains("jbang mk8 new kiwi kiwi"));
+                assertTrue(html.contains("jbang mk8 onboard kiwi"));
+                assertFalse(html.contains("Layered Architecture"));
+                assertFalse(html.contains("Recent Publications"));
                 assertFalse(html.contains("__MK8_NONCE__"));
             }
             try (var res = client.get("/install")) {
                 assertEquals(200, res.code());
                 String html = res.body().string();
                 assertTrue(html.contains("install.ps1"));
-                assertTrue(html.contains("Onboard.java"));
+                assertTrue(html.contains("jbang mk8 onboard kiwi"));
             }
             try (var res = client.get("/?lang=pt")) {
                 assertEquals(200, res.code());
@@ -77,11 +81,17 @@ class ApiIntegrationTest {
             }
             try (var res = client.get("/install.ps1")) {
                 assertEquals(200, res.code());
-                assertTrue(res.body().string().contains("kiwi.cmd"));
+                String ps1 = res.body().string();
+                assertEquals(tools.mk8.routes.WebRoutes.INSTALL_PS1, ps1);              // served as the file is
+                assertTrue(ps1.contains("kiwi.cmd") && ps1.contains("mk8.cmd") && ps1.contains("new kiwi"));
+                assertTrue(ps1.chars().allMatch(c -> c < 128), "install.ps1 is ASCII (Windows PowerShell 5.1)");
             }
             try (var res = client.get("/install.sh")) {
                 assertEquals(200, res.code());
-                assertTrue(res.body().string().contains("jbang"));
+                String sh = res.body().string();
+                assertEquals(tools.mk8.routes.WebRoutes.INSTALL_SH, sh);
+                assertTrue(sh.startsWith("#!/usr/bin/env bash\n") && !sh.contains("\r"), "install.sh has LF line endings");
+                assertTrue(sh.contains("new kiwi") && sh.contains("/dev/tty"));
             }
             try (var res = client.get("/api/stats/installers")) {
                 assertEquals(200, res.code());

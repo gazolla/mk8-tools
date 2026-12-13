@@ -38,28 +38,6 @@ public class HtmlRenderer {
     }
 
     public String renderHome(PluginPage recent, SessionService.SessionUser user, Lang lang) {
-        StringBuilder cards = new StringBuilder();
-        if (recent.items().isEmpty()) {
-            cards.append("""
-                    <div class="card">
-                      <h3>%s</h3>
-                      <p class="lead">%s</p>
-                      <div class="actions-row"><a class="btn btn-primary" href="/publish">%s</a></div>
-                    </div>
-                    """.formatted(
-                    t(lang, "No plugins published yet", "Nenhum plugin publicado ainda"),
-                    t(lang, "Be the first to publish an MK8/Kiwi plugin with your GitHub account.",
-                            "Seja o primeiro a publicar um plugin MK8/Kiwi usando sua conta GitHub."),
-                    t(lang, "Publish plugin", "Publicar plugin")
-            ));
-        } else {
-            cards.append("<div class=\"grid\">");
-            for (PluginSummary p : recent.items()) {
-                cards.append(renderPluginCard(p));
-            }
-            cards.append("</div>");
-        }
-
         String body = """
                 <section class="hero">
                   <img class="hero-mascot" src="/img/kiwi-hero.jpg" alt="Kiwi mascot" width="96" height="96">
@@ -80,28 +58,29 @@ public class HtmlRenderer {
                   </p>
                 </section>
 
-                <section aria-labelledby="arch-heading" style="margin-block-end: 2rem;">
-                  <h2 id="arch-heading">%s</h2>
+                <section aria-labelledby="quickstart-heading" style="margin-block-end: 2rem;">
+                  <h2 id="quickstart-heading">%s</h2>
                   <p class="lead" style="margin-block-end: 1rem;">%s</p>
                   <div class="arch-stack">
                     <div class="layer-card">
                       <h3>%s</h3>
                       <p>%s</p>
+                      <pre><code>git clone https://github.com/gazolla/MK8.git
+cd MK8</code></pre>
                     </div>
                     <div class="layer-card">
                       <h3>%s</h3>
                       <p>%s</p>
+                      <pre><code>jbang mk8 new kiwi kiwi
+jbang mk8 start kiwi</code></pre>
                     </div>
                     <div class="layer-card">
                       <h3>%s</h3>
                       <p>%s</p>
+                      <pre><code>jbang mk8 onboard kiwi
+jbang mk8 onboard kiwi --check</code></pre>
                     </div>
                   </div>
-                </section>
-
-                <section aria-labelledby="recent-heading">
-                  <h2 id="recent-heading">%s</h2>
-                  %s
                 </section>
                 """.formatted(
                 t(lang, "Structural Java 21+ microkernel &amp; application ecosystem", "Camada estrutural de microkernel Java 21+ e ecossistema de aplicações"),
@@ -117,24 +96,22 @@ public class HtmlRenderer {
                 t(lang, "macOS / Linux (JDK 21+ &amp; JBang)", "macOS / Linux (JDK 21+ &amp; JBang)"),
                 t(lang, "Windows, macOS &amp; Linux (JDK 21+ &amp; JBang)", "Windows, macOS &amp; Linux (JDK 21+ &amp; JBang)"),
                 t(lang, "Install guide &amp; downloads", "Guia de instalação e downloads"),
-                t(lang, "Layered Architecture", "Arquitetura em Camadas"),
+                t(lang, "Step-by-Step Installation", "Instalação Passo a Passo"),
                 t(lang,
-                        "Dependencies point down only: MK8 provides the structural bus and interceptors; Kiwi is an application built above it.",
-                        "Dependências apontam apenas para baixo: o MK8 fornece o barramento estrutural e interceptors; o Kiwi é uma aplicação construída acima dele."),
-                t(lang, "Application Layer &mdash; Kiwi (<code>projects/Kiwi/</code>)", "Camada de Aplicação &mdash; Kiwi (<code>projects/Kiwi/</code>)"),
+                        "Requires JDK 21+ and JBang. Clone MK8, assemble Kiwi from its recipe, and configure dependencies via onboarding.",
+                        "Requer JDK 21+ e JBang. Clone o MK8, monte o Kiwi a partir da receita e configure as dependências pelo onboarding."),
+                t(lang, "1. Install MK8", "1. Instalar o MK8"),
                 t(lang,
-                        "Multi-agent application built on MK8: agents, tools, system services (vault, workflows, Telegram, dashboard), and owner approval gates.",
-                        "Aplicação multi-agente construída sobre o MK8: agentes, ferramentas, serviços de sistema (vault, workflows, Telegram, dashboard) e aprovações do dono."),
-                t(lang, "Agent Runtime Layer (<code>agent/</code>)", "Camada de Runtime de Agentes (<code>agent/</code>)"),
+                        "Clone the MK8 microkernel repository (or use the <a href=\"/install\">one-line installer</a>, which installs JDK 21+, JBang, MK8, and the <code>kiwi</code> launcher).",
+                        "Clone o repositório do microkernel MK8 (ou use o <a href=\"/install\">instalador em uma linha</a>, que instala JDK 21+, JBang, MK8 e o comando <code>kiwi</code>)."),
+                t(lang, "2. Build &amp; Run Kiwi", "2. Instalar e Rodar o Kiwi"),
                 t(lang,
-                        "Shared LLM runtime for Markdown-defined agents. Discovers available tools dynamically from the kernel capability catalog.",
-                        "Runtime compartilhado para agentes definidos em Markdown. Descobre ferramentas dinamicamente pelo catálogo de capabilities do kernel."),
-                t(lang, "Structural Layer &mdash; MK8 Kernel (<code>kernel/</code>)", "Camada Estrutural &mdash; Kernel MK8 (<code>kernel/</code>)"),
+                        "Assemble <code>projects/kiwi</code> from the <code>kiwi</code> recipe on <code>mk8.tools</code> (downloads and SHA-256 verifies all plugins) and start the runtime.",
+                        "Monte <code>projects/kiwi</code> a partir da receita <code>kiwi</code> em <code>mk8.tools</code> (baixa e valida o SHA-256 de todos os plugins) e inicie o runtime."),
+                t(lang, "3. Configure Dependencies &amp; Onboarding", "3. Configurar Dependências &amp; Onboarding"),
                 t(lang,
-                        "Event-driven Java microkernel: UDS bus with 4-byte length-prefixed JSON frames and interceptor chain (<code>Idempotency</code>, <code>Capability</code>, <code>Plugin</code>, <code>Blackboard</code>, <code>Log</code>).",
-                        "Microkernel Java orientado a eventos: barramento UDS com frames JSON prefixados por 4 bytes e cadeia de interceptors (<code>Idempotency</code>, <code>Capability</code>, <code>Plugin</code>, <code>Blackboard</code>, <code>Log</code>)."),
-                t(lang, "Recent Publications", "Publicações recentes"),
-                cards.toString()
+                        "Set your LLM API key (e.g. <code>OPENROUTER_API_KEY</code>), plugin environment variables, Telegram bot token, encrypted Vault secrets in <code>~/.kiwi/</code>, and browser automation.",
+                        "Configure sua chave de LLM (ex: <code>OPENROUTER_API_KEY</code>), variáveis dos plugins, token do Telegram, segredos criptografados do Vault em <code>~/.kiwi/</code> e automação de navegador.")
         );
 
         return layout("mk8.tools — MK8 & Kiwi Plugin Registry", "/", user, lang, body);
@@ -815,8 +792,7 @@ Output: %s</code></pre>
 
     private String layout(String title, String activePath, SessionService.SessionUser user, Lang lang, String mainContent) {
         String authItem = user != null
-                ? "<li><a href=\"/publish\"" + currentAttr(activePath, "/publish") + ">" + t(lang, "Publish", "Publicar") + "</a></li>"
-                  + "<li><a href=\"/tokens\"" + currentAttr(activePath, "/tokens") + ">" + t(lang, "Tokens", "Tokens") + "</a></li>"
+                ? "<li><a href=\"/tokens\"" + currentAttr(activePath, "/tokens") + ">" + t(lang, "Tokens", "Tokens") + "</a></li>"
                   + "<li><form action=\"/auth/logout\" method=\"POST\" style=\"margin:0;\">"
                   + "<input type=\"hidden\" name=\"csrf_token\" value=\"__MK8_LOGOUT_CSRF__\">"
                   + "<button class=\"nav-logout-btn\" type=\"submit\">"
@@ -861,8 +837,8 @@ Output: %s</code></pre>
                             <li><a href="/install"%s>%s</a></li>
                             <li><a href="/plugins"%s>Plugins</a></li>
                             <li><a href="/recipes"%s>%s</a></li>
-                            <li><a href="/about"%s>%s</a></li>
                             %s
+                            <li><a href="/about"%s>%s</a></li>
                           </ul>
                         </nav>
                         %s
@@ -898,8 +874,8 @@ Output: %s</code></pre>
                 currentAttr(activePath, "/install"), t(lang, "Install", "Instalar"),
                 currentAttr(activePath, "/plugins"),
                 currentAttr(activePath, "/recipes"), t(lang, "Recipes", "Receitas"),
-                currentAttr(activePath, "/about"), t(lang, "About", "Sobre"),
                 authItem,
+                currentAttr(activePath, "/about"), t(lang, "About", "Sobre"),
                 langSwitch,
                 t(lang, "Toggle light/dark theme", "Alternar tema claro/escuro"),
                 t(lang, "Toggle theme", "Alternar tema"),
@@ -1501,14 +1477,17 @@ Output: %s</code></pre>
                     <li>Creates the global <code>kiwi</code> launcher in <code>%USERPROFILE%\\.kiwi\\bin\\kiwi.cmd</code> (Windows) or <code>~/.local/bin/kiwi</code> (macOS/Linux).</li>
                   </ol>
 
-                  <h2>4. First Boot &amp; Onboarding</h2>
-                  <p>Run <code>kiwi</code> in a new terminal. On first launch without an LLM key configured, Kiwi offers to run the interactive onboarding wizard:</p>
-                  <pre><code># Start Kiwi (offers onboarding if unconfigured)
-kiwi
+                  <h2>4. First Boot, Dependencies &amp; Onboarding</h2>
+                  <p>Assemble <code>projects/kiwi</code> from its recipe, configure dependencies (LLM API key, Vault secrets, Telegram, browser), and start Kiwi:</p>
+                  <pre><code># Build Kiwi from the official recipe (downloads &amp; SHA-256 verifies plugins)
+jbang mk8 new kiwi kiwi
 
-# Or run onboarding directly
-jbang ~/.mk8/projects/Kiwi/Onboard.java          # interactive setup (--check verifies, --all prompts Vault secrets)
-jbang ~/.mk8/projects/Kiwi/Start.java --no-onboard</code></pre>
+# Configure LLM key, plugin env vars, Telegram &amp; Vault secrets
+jbang mk8 onboard kiwi
+jbang mk8 onboard kiwi --check
+
+# Start Kiwi
+jbang mk8 start kiwi</code></pre>
 
                   <h2>5. MK8 Demo Projects</h2>
                   <p>Want to explore the structural MK8 microkernel layer before running the full Kiwi assistant?</p>
@@ -1611,14 +1590,17 @@ jbang ~/.mk8/projects/Kiwi/Start.java --no-onboard</code></pre>
                     <li>Cria o comando global <code>kiwi</code> em <code>%USERPROFILE%\\.kiwi\\bin\\kiwi.cmd</code> (Windows) ou <code>~/.local/bin/kiwi</code> (macOS/Linux).</li>
                   </ol>
 
-                  <h2>4. Primeiro Boot &amp; Onboarding</h2>
-                  <p>Execute <code>kiwi</code> em um novo terminal. Na primeira execução sem chave de LLM configurada, o Kiwi oferece o assistente interativo:</p>
-                  <pre><code># Iniciar o Kiwi (oferece onboarding se não configurado)
-kiwi
+                  <h2>4. Primeiro Boot, Dependências &amp; Onboarding</h2>
+                  <p>Monte <code>projects/kiwi</code> a partir da receita oficial, configure as dependências (chave de LLM, segredos do Vault, Telegram, navegador) e inicie o Kiwi:</p>
+                  <pre><code># Montar o Kiwi a partir da receita oficial (baixa e valida o SHA-256 dos plugins)
+jbang mk8 new kiwi kiwi
 
-# Ou rodar o onboarding diretamente
-jbang ~/.mk8/projects/Kiwi/Onboard.java          # setup interativo (--check verifica, --all pede segredos do Vault)
-jbang ~/.mk8/projects/Kiwi/Start.java --no-onboard</code></pre>
+# Configurar chave de LLM, variáveis dos plugins, Telegram e segredos do Vault
+jbang mk8 onboard kiwi
+jbang mk8 onboard kiwi --check
+
+# Iniciar o Kiwi
+jbang mk8 start kiwi</code></pre>
 
                   <h2>5. Projetos Demo do MK8</h2>
                   <p>Quer testar a camada estrutural do microkernel MK8 antes de rodar o Kiwi completo?</p>
