@@ -1727,6 +1727,10 @@ mk8 apps</code></pre>
                   </div>
 
                   <h2>1. Three-Layer Architecture</h2>
+                  <figure class="docs-figure">
+                    <img src="/img/docs-hub-spoke.jpg" alt="MK8 Hub-and-Spoke Microkernel Blueprint: KERNEL connected to AGENTS, SYSTEM, and TOOLS" width="1280" height="720" loading="lazy">
+                    <figcaption>Hub-and-spoke isolation: all inter-process communication passes through the minimal <code>KERNEL</code> bus; a crash in one plugin never takes down the others.</figcaption>
+                  </figure>
                   <pre><code>┌──────────────────────────────────────────────────────────┐
 │  LAYER 3 — PLUGINS (projects/Kiwi, tools, agents)        │
 │  Independent OS processes with business logic.           │
@@ -1772,6 +1776,10 @@ mk8 apps</code></pre>
                   </ul>
 
                   <h2>4. Kernel Interceptor Chain</h2>
+                  <figure class="docs-figure">
+                    <img src="/img/docs-uds-pipeline.jpg" alt="MK8 UDS Binary Framing (4B + JSON) flowing through the 6 Kernel Interceptors" width="1280" height="720" loading="lazy">
+                    <figcaption>Transport &amp; pipeline: independent JVMs exchange <code>4-byte length + JSON</code> frames over a Unix Domain Socket (no TCP ports) through 6 kernel interceptors.</figcaption>
+                  </figure>
                   <div tabindex="0" role="region" aria-labelledby="interceptors-caption" class="table-wrapper" style="margin-block-end: 1.5rem;">
                     <table>
                       <caption id="interceptors-caption" class="visually-hidden">Core MK8 Interceptors</caption>
@@ -1814,6 +1822,14 @@ mk8 apps</code></pre>
                     and tools in <code>tools/</code>. When installing from <code>mk8.tools</code>, Kiwi's <code>PluginInstallerTool</code>
                     runs <code>staging → prebuild → smokeGate</code> on an isolated kernel and requires explicit owner approval before activation.
                   </p>
+                  <figure class="docs-figure">
+                    <img src="/img/docs-kiwi-ecosystem.jpg" alt="Kiwi 28-Plugin Multi-Process Ecosystem around the MK8 Kernel: 8 Agents, 11 System Services, 9 Tools" width="1280" height="720" loading="lazy">
+                    <figcaption>The Kiwi application built on MK8: 28 isolated plugin processes (8 Agents, 11 System services, 9 Tools), each connected via the same UDS kernel bus.</figcaption>
+                  </figure>
+                  <figure class="docs-figure">
+                    <img src="/img/docs-r4-pipeline.jpg" alt="Kiwi R4 Self-Building Pipeline: Assistant, Creator, Coder, Review, Installer, and Catalog" width="1280" height="720" loading="lazy">
+                    <figcaption>Self-extension &amp; safe installation pipeline (Route R4): natural-language request → Java code generation &amp; review → isolated smoke test → live capability catalog.</figcaption>
+                  </figure>
 
                   <h2>6. Plugin Types &amp; <code>plugin.json</code> Contract</h2>
                   <div tabindex="0" role="region" aria-labelledby="types-caption" class="table-wrapper" style="margin-block-end: 1.5rem;">
@@ -1898,6 +1914,10 @@ mk8 apps</code></pre>
                   </div>
 
                   <h2>1. Arquitetura em 3 Camadas</h2>
+                  <figure class="docs-figure">
+                    <img src="/img/docs-hub-spoke.jpg" alt="Blueprint da Arquitetura Hub-and-Spoke MK8: KERNEL conectado a AGENTS, SYSTEM e TOOLS" width="1280" height="720" loading="lazy">
+                    <figcaption>Isolamento hub-and-spoke: toda comunicação passa pelo barramento mínimo do <code>KERNEL</code>; a queda de um plugin não derruba os demais processos.</figcaption>
+                  </figure>
                   <pre><code>┌──────────────────────────────────────────────────────────┐
 │  CAMADA 3 — PLUGINS (projects/Kiwi, tools, agents)       │
 │  Processos independentes com lógica de negócio.          │
@@ -1944,6 +1964,10 @@ mk8 apps</code></pre>
                   </ul>
 
                   <h2>4. Cadeia de Interceptors do Kernel</h2>
+                  <figure class="docs-figure">
+                    <img src="/img/docs-uds-pipeline.jpg" alt="Frames binários (4B + JSON) via Unix Domain Socket atravessando os 6 Interceptors do Kernel MK8" width="1280" height="720" loading="lazy">
+                    <figcaption>Transporte e pipeline: JVMs independentes trocam frames <code>4 bytes + JSON</code> via Unix Domain Socket (sem portas TCP) passando pelos 6 interceptors do kernel.</figcaption>
+                  </figure>
                   <div tabindex="0" role="region" aria-labelledby="interceptors-caption" class="table-wrapper" style="margin-block-end: 1.5rem;">
                     <table>
                       <caption id="interceptors-caption" class="visually-hidden">Interceptors principais do MK8</caption>
@@ -1986,6 +2010,14 @@ mk8 apps</code></pre>
                     e ferramentas em <code>tools/</code>. Ao instalar um plugin do <code>mk8.tools</code>, o <code>PluginInstallerTool</code>
                     executa <code>staging → prebuild → smokeGate</code> em um kernel isolado e exige aprovação explícita do dono antes de ativar.
                   </p>
+                  <figure class="docs-figure">
+                    <img src="/img/docs-kiwi-ecosystem.jpg" alt="Ecossistema Multi-Processo do Kiwi com 28 Plugins sobre o MK8: 8 Agents, 11 System, 9 Tools" width="1280" height="720" loading="lazy">
+                    <figcaption>A aplicação Kiwi construída sobre o MK8: 28 processos isolados (8 Agents, 11 serviços System e 9 Tools) roteados pelo mesmo barramento UDS.</figcaption>
+                  </figure>
+                  <figure class="docs-figure">
+                    <img src="/img/docs-r4-pipeline.jpg" alt="Pipeline R4 de Autoinstalação do Kiwi: Assistant, Creator, Coder, Review, Installer e Catalog" width="1280" height="720" loading="lazy">
+                    <figcaption>Ciclo de extensão segura (Rota R4): pedido em linguagem natural → geração e revisão do código Java → build e smoke test isolados → catálogo de capabilities.</figcaption>
+                  </figure>
 
                   <h2>6. Tipos de Plugin &amp; Contrato <code>plugin.json</code></h2>
                   <div tabindex="0" role="region" aria-labelledby="types-caption" class="table-wrapper" style="margin-block-end: 1.5rem;">
