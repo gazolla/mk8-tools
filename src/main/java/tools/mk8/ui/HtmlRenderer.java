@@ -627,6 +627,142 @@ Output: %s</code></pre>
         return layout(t(lang, "Publish — mk8.tools", "Publicar — mk8.tools"), "/publish", user, lang, body);
     }
 
+    // ── Recipes ──────────────────────────────────────────────────────────────
+
+    public String renderRecipes(List<RecipeSummary> recipes, String query, SessionService.SessionUser user, Lang lang) {
+        StringBuilder list = new StringBuilder();
+        if (recipes.isEmpty()) {
+            list.append("<div class=\"card\"><p>")
+                    .append(t(lang, "No recipes found.", "Nenhuma receita encontrada."))
+                    .append("</p></div>");
+        } else {
+            list.append("<div class=\"grid\">");
+            for (RecipeSummary r : recipes) {
+                list.append("""
+                        <article class="card">
+                          <div class="card-header">
+                            <a class="card-title" href="/recipes/%s">%s</a>
+                            <span class="badge">recipe · v%s</span>
+                          </div>
+                          <p>%s</p>
+                          <div class="meta-row">
+                            <span class="author-chip">%s<span>@%s</span></span>
+                            <span>%d %s</span>
+                            <span>%d downloads</span>
+                          </div>
+                        </article>
+                        """.formatted(esc(r.name()), esc(r.name()), esc(r.latestVersion()), esc(r.description()),
+                        avatarImg(r.author().avatarUrl(), r.author().username()), esc(r.author().username()),
+                        r.plugins().size(), t(lang, "plugins", "plugins"), r.downloads()));
+            }
+            list.append("</div>");
+        }
+        String body = """
+                <div class="page-banner">
+                  <div>
+                    <h1>%s</h1>
+                    <p class="lead" style="margin:0;">%s</p>
+                  </div>
+                </div>
+                <search>
+                  <form class="filter-form" action="/recipes" method="GET">
+                    <div class="field">
+                      <label for="q">%s</label>
+                      <input type="search" id="q" name="q" value="%s" placeholder="%s" autocorrect="off" autocapitalize="none" spellcheck="false">
+                    </div>
+                    <button class="btn btn-primary" type="submit">%s</button>
+                  </form>
+                </search>
+                <p class="hint" aria-live="polite">%d %s</p>
+                %s
+                """.formatted(
+                t(lang, "Recipes", "Receitas"),
+                t(lang, "What an MK8 application is made of: which plugins, at which versions. Build one with <code>jbang mk8 new &lt;recipe&gt; &lt;name&gt;</code>.",
+                        "Do que uma aplicação MK8 é feita: quais plugins, em quais versões. Monte uma com <code>jbang mk8 new &lt;receita&gt; &lt;nome&gt;</code>."),
+                t(lang, "Search", "Buscar"),
+                esc(query == null ? "" : query),
+                t(lang, "name, description...", "nome, descrição..."),
+                t(lang, "Search", "Buscar"),
+                recipes.size(), t(lang, "recipe(s) found.", "receita(s) encontrada(s)."),
+                list.toString());
+        return layout(t(lang, "Recipes — mk8.tools", "Receitas — mk8.tools"), "/recipes", user, lang, body);
+    }
+
+    public String renderRecipeDetail(RecipeDetail d, String baseUrl, SessionService.SessionUser user, Lang lang) {
+        JsonNode r = d.version().recipe();
+        String door = r.path("frontDoor").asText("");
+        StringBuilder plugins = new StringBuilder();
+        for (JsonNode p : r.path("plugins")) {
+            String s = p.asText();
+            int at = s.lastIndexOf('@');
+            String id = at < 0 ? s : s.substring(0, at), v = at < 0 ? "" : s.substring(at + 1);
+            plugins.append("<tr><th><a href=\"/plugins/").append(esc(id)).append("?version=").append(esc(v)).append("\"><code>")
+                    .append(esc(id)).append("</code></a>").append(id.equals(door) ? " <span class=\"badge\">" + t(lang, "front door", "porta de entrada") + "</span>" : "")
+                    .append("</th><td><code>").append(esc(v)).append("</code></td></tr>");
+        }
+        StringBuilder versions = new StringBuilder();
+        for (RecipeVersionInfo v : d.versions()) {
+            versions.append("<tr><th><a href=\"/recipes/").append(esc(d.name())).append("?version=").append(esc(v.version()))
+                    .append("\"><code>").append(esc(v.version())).append("</code></a></th><td>").append(DATE_FMT.format(v.createdAt())).append("</td></tr>");
+        }
+        String platform = r.has("platform") ? "<span class=\"badge\">MK8 " + esc(r.path("platform").asText()) + "</span>" : "";
+        String body = """
+                <article>
+                  <div class="card" style="margin-block-end: 1.5rem;">
+                    <div class="card-header">
+                      <h1>%s <span class="badge">recipe</span></h1>
+                      <span class="badge">v%s</span>
+                    </div>
+                    <p class="lead">%s</p>
+                    <div class="meta-row">
+                      <span class="author-chip">%s<a href="%s" rel="noopener noreferrer">@%s</a></span>
+                      %s
+                      <span>%d downloads</span>
+                    </div>
+                  </div>
+                  <section style="margin-block: 1.5rem;">
+                    <h2>%s</h2>
+                    <pre><code>jbang mk8 new %s %s</code></pre>
+                    <p class="hint">%s <a href="%s"><code>%s</code></a></p>
+                  </section>
+                  <section style="margin-block: 1.5rem;">
+                    <h2>%s (%d)</h2>
+                    <table><tbody>%s</tbody></table>
+                  </section>
+                  <section style="margin-block: 1.5rem;">
+                    <h2>%s</h2>
+                    <table><tbody>%s</tbody></table>
+                  </section>
+                </article>
+                """.formatted(
+                esc(d.name()), esc(d.version().version()), esc(d.description()),
+                avatarImg(d.author().avatarUrl(), d.author().username()), esc(safeHref(d.author().profileUrl())), esc(d.author().username()),
+                platform, d.downloads(),
+                t(lang, "Build it", "Monte"),
+                esc(d.name()), t(lang, "my-app", "meu-app"),
+                t(lang, "The recipe as JSON:", "A receita em JSON:"),
+                "/api/recipes/" + esc(d.name()) + "/versions/" + esc(d.version().version()),
+                "/api/recipes/" + esc(d.name()) + "/versions/" + esc(d.version().version()),
+                t(lang, "Plugins", "Plugins"), r.path("plugins").size(), plugins.toString(),
+                t(lang, "Versions", "Versões"), versions.toString());
+        return layout(esc(d.name()) + " — " + t(lang, "Recipes", "Receitas") + " — mk8.tools", "/recipes", user, lang, body);
+    }
+
+    public String renderRecipeNotFound(String name, SessionService.SessionUser user, Lang lang) {
+        String body = """
+                <div class="card">
+                  <h1>%s</h1>
+                  <p>%s</p>
+                  <div class="actions-row"><a class="btn btn-primary" href="/recipes">%s</a></div>
+                </div>
+                """.formatted(
+                t(lang, "Recipe not found", "Receita não encontrada"),
+                t(lang, "Recipe <code>" + esc(name) + "</code> was not found in the registry.",
+                        "A receita <code>" + esc(name) + "</code> não foi localizada no registry."),
+                t(lang, "Back to recipes", "Voltar às receitas"));
+        return layout(t(lang, "Not found — mk8.tools", "Não encontrado — mk8.tools"), "/recipes", user, lang, body);
+    }
+
     public String renderNotFound(String id, SessionService.SessionUser user, Lang lang) {
         String body = """
                 <div class="card">
@@ -722,6 +858,7 @@ Output: %s</code></pre>
                             <li><a href="/"%s>%s</a></li>
                             <li><a href="/install"%s>%s</a></li>
                             <li><a href="/plugins"%s>Plugins</a></li>
+                            <li><a href="/recipes"%s>%s</a></li>
                             <li><a href="/about"%s>%s</a></li>
                             %s
                           </ul>
@@ -758,6 +895,7 @@ Output: %s</code></pre>
                 currentAttr(activePath, "/"), t(lang, "Home", "Início"),
                 currentAttr(activePath, "/install"), t(lang, "Install", "Instalar"),
                 currentAttr(activePath, "/plugins"),
+                currentAttr(activePath, "/recipes"), t(lang, "Recipes", "Receitas"),
                 currentAttr(activePath, "/about"), t(lang, "About", "Sobre"),
                 authItem,
                 langSwitch,

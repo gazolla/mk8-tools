@@ -12,6 +12,7 @@ import tools.mk8.config.AppConfig;
 import tools.mk8.model.Models.*;
 import tools.mk8.service.BundleValidator;
 import tools.mk8.service.PluginService;
+import tools.mk8.service.RecipeService;
 import tools.mk8.service.RateLimiter;
 import tools.mk8.service.SessionService;
 import tools.mk8.ui.HtmlRenderer;
@@ -37,6 +38,7 @@ public class WebRoutes {
 
     private final AppConfig config;
     private final PluginService pluginService;
+    private final RecipeService recipeService;
     private final AuthRoutes authRoutes;
     private final SessionService sessionService;
     private final RateLimiter rateLimiter;
@@ -50,6 +52,7 @@ public class WebRoutes {
     public WebRoutes(
             AppConfig config,
             PluginService pluginService,
+            RecipeService recipeService,
             AuthRoutes authRoutes,
             SessionService sessionService,
             RateLimiter rateLimiter,
@@ -58,6 +61,7 @@ public class WebRoutes {
     ) {
         this.config = config;
         this.pluginService = pluginService;
+        this.recipeService = recipeService;
         this.authRoutes = authRoutes;
         this.sessionService = sessionService;
         this.rateLimiter = rateLimiter;
@@ -76,6 +80,8 @@ public class WebRoutes {
         app.get("/security", this::securityPage);
         app.get("/plugins", this::catalog);
         app.get("/plugins/{id}", this::pluginDetail);
+        app.get("/recipes", this::recipes);
+        app.get("/recipes/{name}", this::recipeDetail);
         app.get("/publish", this::publishPage);
         app.post("/publish", this::handlePublishForm);
         app.get("/tokens", this::tokensPage);
@@ -350,6 +356,25 @@ public class WebRoutes {
             return;
         }
         sendHtml(ctx, user, renderer.renderPluginDetail(detailOpt.get(), config.baseUrl(), user, lang));
+    }
+
+    private void recipes(Context ctx) {
+        SessionService.SessionUser user = authRoutes.currentUser(ctx).orElse(null);
+        String q = ctx.queryParam("q");
+        sendHtml(ctx, user, renderer.renderRecipes(recipeService.search(q), q, user, resolveLang(ctx)));
+    }
+
+    private void recipeDetail(Context ctx) {
+        String name = ctx.pathParam("name");
+        SessionService.SessionUser user = authRoutes.currentUser(ctx).orElse(null);
+        Lang lang = resolveLang(ctx);
+        Optional<RecipeDetail> d = recipeService.find(name, ctx.queryParam("version"));
+        if (d.isEmpty()) {
+            ctx.status(HttpStatus.NOT_FOUND);
+            sendHtml(ctx, user, renderer.renderRecipeNotFound(name, user, lang));
+            return;
+        }
+        sendHtml(ctx, user, renderer.renderRecipeDetail(d.get(), config.baseUrl(), user, lang));
     }
 
     private void publishPage(Context ctx) {

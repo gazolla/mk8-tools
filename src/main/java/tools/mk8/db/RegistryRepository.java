@@ -56,6 +56,22 @@ public interface RegistryRepository {
         return new InstallerStats(0, java.util.Map.of(), java.util.Map.of(), java.util.Map.of());
     }
 
+    // ── Recipes (what an MK8 application is made of) ────────────────────────
+
+    /** Recipes whose name or description contains the query (all when blank), newest first. */
+    List<RecipeSummary> searchRecipes(String query);
+
+    /** A recipe at a version (its latest when {@code requestedVersion} is null). */
+    Optional<RecipeDetail> findRecipe(String name, String requestedVersion);
+
+    Optional<Long> findRecipeAuthorId(String name);
+
+    boolean recipeVersionExists(String name, String version);
+
+    void publishRecipeVersion(long authorId, String name, String version, String description, List<String> plugins, JsonNode recipe);
+
+    void incrementRecipeDownloads(String name);
+
     // ── Publishing tokens (only their SHA-256 is stored) ─────────────────────
 
     ApiToken createApiToken(long creatorId, String name, String prefix, String tokenHash);

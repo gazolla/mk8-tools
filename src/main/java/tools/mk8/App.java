@@ -18,6 +18,7 @@ import tools.mk8.routes.AuthRoutes;
 import tools.mk8.routes.WebRoutes;
 import tools.mk8.service.BundleValidator;
 import tools.mk8.service.PluginService;
+import tools.mk8.service.RecipeService;
 import tools.mk8.service.RateLimiter;
 import tools.mk8.service.SessionService;
 import tools.mk8.storage.LocalStorageService;
@@ -91,12 +92,13 @@ public class App {
         SessionService sessionService = new SessionService(config.sessionSecret());
         BundleValidator validator = new BundleValidator(mapper);
         PluginService pluginService = new PluginService(repository, storage, validator);
+        RecipeService recipeService = new RecipeService(repository, mapper);
         RateLimiter rateLimiter = new RateLimiter();
         HtmlRenderer renderer = new HtmlRenderer(mapper);
 
         AuthRoutes authRoutes = new AuthRoutes(config, repository, sessionService, rateLimiter, mapper);
-        ApiRoutes apiRoutes = new ApiRoutes(config, repository, storage, pluginService, authRoutes, sessionService, rateLimiter);
-        WebRoutes webRoutes = new WebRoutes(config, pluginService, authRoutes, sessionService, rateLimiter, renderer, repository);
+        ApiRoutes apiRoutes = new ApiRoutes(config, repository, storage, pluginService, recipeService, authRoutes, sessionService, rateLimiter);
+        WebRoutes webRoutes = new WebRoutes(config, pluginService, recipeService, authRoutes, sessionService, rateLimiter, renderer, repository);
 
         Javalin app = Javalin.create(javalinConfig -> {
             javalinConfig.jsonMapper(new JavalinJackson(mapper, false));

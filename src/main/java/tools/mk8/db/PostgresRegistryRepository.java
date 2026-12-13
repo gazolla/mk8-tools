@@ -504,6 +504,166 @@ public class PostgresRegistryRepository implements RegistryRepository {
         return values == null ? List.of() : Arrays.asList(values);
     }
 
+    // ── Recipes ──────────────────────────────────────────────────────────────
+
+    @Override
+    public List<RecipeSummary> searchRecipes(String query) {
+        String q = query == null ? "" : query.strip().toLowerCase(java.util.Locale.ROOT);
+        String sql = """
+                SELECT r.name, r.latest_version, r.description, r.plugins, r.downloads, r.updated_at,
+                       c.username, c.avatar_url, c.profile_url
+                FROM recipes r
+                JOIN creators c ON r.author_id = c.id
+                WHERE ? = '' OR r.name LIKE ? OR LOWER(r.description) LIKE ?
+                ORDER BY r.updated_at DESC
+                LIMIT 200
+                """;
+        String like = "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, q);
+            ps.setString(2, like);
+            ps.setString(3, like);
+            List<RecipeSummary> out = new ArrayList<>();
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    out.add(new RecipeSummary(
+                            rs.getString("name"),
+                            rs.getString("latest_version"),
+                            rs.getString("description"),
+                            new AuthorSummary(rs.getString("username"), rs.getString("avatar_url"), rs.getString("profile_url")),
+                            readTextArray(rs, "plugins"),
+                            rs.getLong("downloads"),
+                            rs.getTimestamp("updated_at").toInstant()
+                    ));
+                }
+            }
+            return out;
+        } catch (SQLException e) {
+            throw new IllegalStateException("Failed to search recipes", e);
+        }
+    }
+
+    @Override
+    public Optional<RecipeDetail> findRecipe(String name, String requestedVersion) {
+        String recipeSql = """
+                SELECT r.name, r.latest_version, r.description, r.downloads, c.username, c.avatar_url, c.profile_url
+                FROM recipes r
+                JOIN creators c ON r.author_id = c.id
+                WHERE r.name = ?
+                """;
+        String versionsSql = "SELECT version, recipe_json, created_at FROM recipe_versions WHERE recipe_name = ? ORDER BY created_at DESC";
+        try (Connection conn = dataSource.getConnection()) {
+            String latest, description;
+            long downloads;
+            AuthorSummary author;
+            try (PreparedStatement ps = conn.prepareStatement(recipeSql)) {
+                ps.setString(1, name);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (!rs.next()) return Optional.empty();
+                    latest = rs.getString("latest_version");
+                    description = rs.getString("description");
+                    downloads = rs.getLong("downloads");
+                    author = new AuthorSummary(rs.getString("username"), rs.getString("avatar_url"), rs.getString("profile_url"));
+                }
+            }
+            List<RecipeVersionInfo> versions = new ArrayList<>();
+            try (PreparedStatement ps = conn.prepareStatement(versionsSql)) {
+                ps.setString(1, name);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        versions.add(new RecipeVersionInfo(rs.getString("version"),
+                                mapper.readTree(rs.getString("recipe_json")), rs.getTimestamp("created_at").toInstant()));
+                    }
+                }
+            }
+            String target = requestedVersion != null ? requestedVersion : latest;
+            return versions.stream().filter(v -> v.version().equals(target)).findFirst()
+                    .map(v -> new RecipeDetail(name, latest, description, author, downloads, v, versions));
+        } catch (Exception e) {
+            throw new IllegalStateException("Failed to fetch recipe", e);
+        }
+    }
+
+    @Override
+    public Optional<Long> findRecipeAuthorId(String name) {
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement("SELECT author_id FROM recipes WHERE name = ?")) {
+            ps.setString(1, name);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? Optional.of(rs.getLong(1)) : Optional.empty();
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Failed to check recipe author", e);
+        }
+    }
+
+    @Override
+    public boolean recipeVersionExists(String name, String version) {
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement("SELECT 1 FROM recipe_versions WHERE recipe_name = ? AND version = ?")) {
+            ps.setString(1, name);
+            ps.setString(2, version);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Failed to check recipe version", e);
+        }
+    }
+
+    @Override
+    public void publishRecipeVersion(long authorId, String name, String version, String description, List<String> plugins, JsonNode recipe) {
+        String upsert = """
+                INSERT INTO recipes (name, author_id, description, latest_version, plugins)
+                VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT (name) DO UPDATE SET
+                    description = EXCLUDED.description,
+                    latest_version = EXCLUDED.latest_version,
+                    plugins = EXCLUDED.plugins,
+                    updated_at = NOW()
+                """;
+        String insert = "INSERT INTO recipe_versions (recipe_name, version, recipe_json) VALUES (?, ?, ?::jsonb)";
+        try (Connection conn = dataSource.getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                try (PreparedStatement ps = conn.prepareStatement(upsert)) {
+                    ps.setString(1, name);
+                    ps.setLong(2, authorId);
+                    ps.setString(3, description);
+                    ps.setString(4, version);
+                    ps.setArray(5, conn.createArrayOf("text", plugins.toArray(String[]::new)));
+                    ps.executeUpdate();
+                }
+                try (PreparedStatement ps = conn.prepareStatement(insert)) {
+                    ps.setString(1, name);
+                    ps.setString(2, version);
+                    ps.setString(3, mapper.writeValueAsString(recipe));
+                    ps.executeUpdate();
+                }
+                conn.commit();
+            } catch (Exception e) {
+                conn.rollback();
+                throw e;
+            } finally {
+                conn.setAutoCommit(true);
+            }
+        } catch (Exception e) {
+            throw new IllegalStateException("Failed to publish recipe version", e);
+        }
+    }
+
+    @Override
+    public void incrementRecipeDownloads(String name) {
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement("UPDATE recipes SET downloads = downloads + 1 WHERE name = ?")) {
+            ps.setString(1, name);
+            ps.executeUpdate();
+        } catch (SQLException e) {
+            throw new IllegalStateException("Failed to count recipe download", e);
+        }
+    }
+
     // ── Publishing tokens ────────────────────────────────────────────────────
 
     @Override

@@ -34,6 +34,22 @@ public class InMemoryRegistryRepository implements RegistryRepository {
         }
     }
 
+    private static final class StoredRecipe {
+        final String name;
+        final long authorId;
+        String latestVersion;
+        String description;
+        List<String> plugins = List.of();
+        final AtomicLong downloads = new AtomicLong();
+        Instant updatedAt = Instant.now();
+        final List<RecipeVersionInfo> versions = new ArrayList<>();
+
+        StoredRecipe(String name, long authorId) {
+            this.name = name;
+            this.authorId = authorId;
+        }
+    }
+
     private record DownloadEvent(String pluginId, String version, String country, String clientType) {}
     private record InstallerEvent(String kind, String country, String clientType) {}
 
@@ -41,6 +57,7 @@ public class InMemoryRegistryRepository implements RegistryRepository {
     private final Map<Long, Creator> creatorsById = new ConcurrentHashMap<>();
     private final Map<Long, Long> creatorIdByGithubId = new ConcurrentHashMap<>();
     private final Map<String, StoredPlugin> plugins = new ConcurrentHashMap<>();
+    private final Map<String, StoredRecipe> recipes = new ConcurrentHashMap<>();
     private final List<DownloadEvent> downloadEvents = Collections.synchronizedList(new ArrayList<>());
     private final List<InstallerEvent> installerEvents = Collections.synchronizedList(new ArrayList<>());
 
@@ -180,6 +197,60 @@ public class InMemoryRegistryRepository implements RegistryRepository {
                 version, sha256, sizeBytes, storageKey, manifest, List.copyOf(files), changelog, Instant.now()
         );
         p.versions.add(0, ver);
+    }
+
+    private AuthorSummary authorOf(long authorId) {
+        Creator c = creatorsById.get(authorId);
+        return c != null ? new AuthorSummary(c.username(), c.avatarUrl(), c.profileUrl()) : new AuthorSummary("unknown", "", "");
+    }
+
+    @Override
+    public synchronized List<RecipeSummary> searchRecipes(String query) {
+        String q = query == null ? "" : query.strip().toLowerCase(Locale.ROOT);
+        return recipes.values().stream()
+                .filter(r -> q.isEmpty() || r.name.contains(q) || r.description.toLowerCase(Locale.ROOT).contains(q))
+                .sorted(Comparator.comparing((StoredRecipe r) -> r.updatedAt).reversed())
+                .map(r -> new RecipeSummary(r.name, r.latestVersion, r.description, authorOf(r.authorId),
+                        r.plugins, r.downloads.get(), r.updatedAt))
+                .toList();
+    }
+
+    @Override
+    public synchronized Optional<RecipeDetail> findRecipe(String name, String requestedVersion) {
+        StoredRecipe r = recipes.get(name);
+        if (r == null) return Optional.empty();
+        String target = requestedVersion != null ? requestedVersion : r.latestVersion;
+        return r.versions.stream().filter(v -> v.version().equals(target)).findFirst()
+                .map(v -> new RecipeDetail(r.name, r.latestVersion, r.description, authorOf(r.authorId),
+                        r.downloads.get(), v, List.copyOf(r.versions)));
+    }
+
+    @Override
+    public Optional<Long> findRecipeAuthorId(String name) {
+        StoredRecipe r = recipes.get(name);
+        return r == null ? Optional.empty() : Optional.of(r.authorId);
+    }
+
+    @Override
+    public synchronized boolean recipeVersionExists(String name, String version) {
+        StoredRecipe r = recipes.get(name);
+        return r != null && r.versions.stream().anyMatch(v -> v.version().equals(version));
+    }
+
+    @Override
+    public synchronized void publishRecipeVersion(long authorId, String name, String version, String description, List<String> plugins, JsonNode recipe) {
+        StoredRecipe r = recipes.computeIfAbsent(name, k -> new StoredRecipe(name, authorId));
+        r.latestVersion = version;
+        r.description = description;
+        r.plugins = List.copyOf(plugins);
+        r.updatedAt = Instant.now();
+        r.versions.add(0, new RecipeVersionInfo(version, recipe, Instant.now()));
+    }
+
+    @Override
+    public void incrementRecipeDownloads(String name) {
+        StoredRecipe r = recipes.get(name);
+        if (r != null) r.downloads.incrementAndGet();
     }
 
     @Override

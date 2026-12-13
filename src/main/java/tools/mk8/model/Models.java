@@ -77,6 +77,34 @@ public final class Models {
             String readmeContent
     ) {}
 
+    /** A recipe as listed: its newest version's plugins ("id@version"). */
+    public record RecipeSummary(
+            String name,
+            String latestVersion,
+            String description,
+            AuthorSummary author,
+            List<String> plugins,
+            long downloads,
+            Instant updatedAt
+    ) {}
+
+    /** One published version of a recipe: the recipe JSON, whole. */
+    public record RecipeVersionInfo(
+            String version,
+            JsonNode recipe,
+            Instant createdAt
+    ) {}
+
+    public record RecipeDetail(
+            String name,
+            String latestVersion,
+            String description,
+            AuthorSummary author,
+            long downloads,
+            RecipeVersionInfo version,
+            List<RecipeVersionInfo> versions
+    ) {}
+
     public record PluginPage(
             List<PluginSummary> items,
             long total,
