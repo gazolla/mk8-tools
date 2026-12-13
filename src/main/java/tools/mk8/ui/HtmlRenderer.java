@@ -7,8 +7,13 @@ import org.commonmark.parser.Parser;
 import tools.mk8.model.Models.*;
 import tools.mk8.service.SessionService;
 
+import java.io.InputStream;
+import java.security.MessageDigest;
 import java.time.ZoneOffset;
+import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.time.format.DateTimeFormatter;
 
 /**
@@ -25,6 +30,20 @@ public class HtmlRenderer {
     }
 
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd").withZone(ZoneOffset.UTC);
+    private static final Map<String, String> ASSET_HASHES = new ConcurrentHashMap<>();
+
+    /** Short content hash of a classpath static asset so CDN/browser caches bust automatically on deploy. */
+    public static String assetHash(String resourcePath) {
+        return ASSET_HASHES.computeIfAbsent(resourcePath, p -> {
+            try (InputStream in = HtmlRenderer.class.getResourceAsStream(p)) {
+                if (in == null) return "1";
+                byte[] digest = MessageDigest.getInstance("SHA-256").digest(in.readAllBytes());
+                return HexFormat.of().formatHex(digest).substring(0, 10);
+            } catch (Exception e) {
+                return "1";
+            }
+        });
+    }
 
     private final ObjectMapper mapper;
     private final Parser mdParser = Parser.builder().build();
@@ -817,7 +836,7 @@ Output: %s</code></pre>
                   </script>
                   <title>%s</title>
                   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-                  <link rel="stylesheet" href="/css/app.css">
+                  <link rel="stylesheet" href="/css/app.css?v=%s">
                 </head>
                 <body>
                   <header class="site-header">
@@ -862,13 +881,14 @@ Output: %s</code></pre>
                     </div>
                   </footer>
 
-                  <script src="/js/app.js" defer></script>
+                  <script src="/js/app.js?v=%s" defer></script>
                   __MK8_CF_ANALYTICS__
                 </body>
                 </html>
                 """.formatted(
                 lang == Lang.PT ? "pt-BR" : "en",
                 title,
+                assetHash("/public/css/app.css"),
                 t(lang, "Primary", "Principal"),
                 currentAttr(activePath, "/"), t(lang, "Home", "Início"),
                 currentAttr(activePath, "/install"), t(lang, "Install", "Instalar"),
@@ -884,7 +904,8 @@ Output: %s</code></pre>
                 t(lang, "Architecture", "Arquitetura"),
                 t(lang, "Terms", "Termos"),
                 t(lang, "Privacy", "Privacidade"),
-                t(lang, "Security", "Segurança")
+                t(lang, "Security", "Segurança"),
+                assetHash("/public/js/app.js")
         );
     }
 

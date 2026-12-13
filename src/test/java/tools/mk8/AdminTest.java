@@ -246,6 +246,37 @@ class AdminTest {
                 assertEquals(14, dash.get("dailyActivity").size());
             }
 
+            // Record sample telemetry so charts render populated data, then verify Web UI /admin login + SVG charts
+            repo.recordDownload("demo-tool", "1.1.0", "BR", "SP", "kiwi");
+            repo.recordInstallerDownload("zip", "US", "CA", "curl");
+
+            Request loginReq = new Request.Builder()
+                    .url(base + "/admin/login")
+                    .post(new okhttp3.FormBody.Builder().add("token", ADMIN_TOKEN).build())
+                    .build();
+            OkHttpClient noRedirectHttp = http.newBuilder().followRedirects(false).build();
+            String adminCookie;
+            try (var res = noRedirectHttp.newCall(loginReq).execute()) {
+                assertEquals(302, res.code());
+                adminCookie = res.header("Set-Cookie");
+                assertNotNull(adminCookie);
+                assertTrue(adminCookie.contains("mk8_admin="));
+            }
+            String cookiePair = adminCookie.split(";", 2)[0];
+            try (var res = http.newCall(new Request.Builder()
+                    .url(base + "/admin?tab=overview")
+                    .header("Cookie", cookiePair)
+                    .build()).execute()) {
+                assertEquals(200, res.code());
+                String html = res.body().string();
+                assertTrue(html.contains("/css/app.css?v="));
+                assertTrue(html.contains("vel-svg"));
+                assertTrue(html.contains("spark-svg"));
+                assertTrue(html.contains("donut-svg"));
+                assertTrue(html.contains("radial-gauge"));
+                assertTrue(html.contains("demo-tool"));
+            }
+
             // 6. Clean deletes (delete user blocked while owning plugin/recipe -> 409, then clean up)
             Request deleteBlockedUser = new Request.Builder()
                     .url(base + "/api/admin/users/" + aliceId)
