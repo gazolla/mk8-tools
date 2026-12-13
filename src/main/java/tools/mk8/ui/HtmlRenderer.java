@@ -518,8 +518,8 @@ Output: %s</code></pre>
                 </article>
                 """.formatted(
                 t(lang, "Publishing tokens", "Tokens de publicação"),
-                t(lang, "A token lets a script or an MK8 application (for example Kiwi) publish plugins as <strong>@" + esc(user.username()) + "</strong>, without your browser session. Only its fingerprint is stored here.",
-                        "Um token deixa um script ou uma aplicação MK8 (por exemplo, o Kiwi) publicar plugins como <strong>@" + esc(user.username()) + "</strong>, sem a sessão do navegador. Aqui fica guardada só a impressão digital dele."),
+                t(lang, "A token lets a script or an MK8 application (for example Kiwi) publish plugins using your own GitHub account, without your browser session. Only its fingerprint is stored here.",
+                        "Um token permite que um script ou uma aplicação MK8 (por exemplo, o Kiwi) publique plugins com a sua própria conta do GitHub, sem a sessão do navegador. Aqui fica guardada só a impressão digital dele."),
                 error, created, esc(csrfToken),
                 t(lang, "Name (where it will be used)", "Nome (onde ele será usado)"),
                 t(lang, "Create token", "Criar token"),
