@@ -13,6 +13,7 @@ import tools.mk8.db.DatabaseConfig;
 import tools.mk8.db.InMemoryRegistryRepository;
 import tools.mk8.db.PostgresRegistryRepository;
 import tools.mk8.db.RegistryRepository;
+import tools.mk8.routes.AdminRoutes;
 import tools.mk8.routes.ApiRoutes;
 import tools.mk8.routes.AuthRoutes;
 import tools.mk8.routes.WebRoutes;
@@ -24,6 +25,7 @@ import tools.mk8.service.SessionService;
 import tools.mk8.storage.LocalStorageService;
 import tools.mk8.storage.S3StorageService;
 import tools.mk8.storage.StorageService;
+import tools.mk8.ui.AdminHtmlRenderer;
 import tools.mk8.ui.HtmlRenderer;
 
 import javax.sql.DataSource;
@@ -95,10 +97,12 @@ public class App {
         RecipeService recipeService = new RecipeService(repository, mapper);
         RateLimiter rateLimiter = new RateLimiter();
         HtmlRenderer renderer = new HtmlRenderer(mapper);
+        AdminHtmlRenderer adminRenderer = new AdminHtmlRenderer(mapper);
 
         AuthRoutes authRoutes = new AuthRoutes(config, repository, sessionService, rateLimiter, mapper);
         ApiRoutes apiRoutes = new ApiRoutes(config, repository, storage, pluginService, recipeService, authRoutes, sessionService, rateLimiter);
         WebRoutes webRoutes = new WebRoutes(config, pluginService, recipeService, authRoutes, sessionService, rateLimiter, renderer, repository);
+        AdminRoutes adminRoutes = new AdminRoutes(config, repository, storage, pluginService, recipeService, sessionService, rateLimiter, mapper, adminRenderer);
 
         Javalin app = Javalin.create(javalinConfig -> {
             javalinConfig.jsonMapper(new JavalinJackson(mapper, false));
@@ -135,6 +139,7 @@ public class App {
         authRoutes.register(app);
         apiRoutes.register(app);
         webRoutes.register(app);
+        adminRoutes.register(app);
 
         return app;
     }

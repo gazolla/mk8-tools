@@ -731,4 +731,525 @@ public class PostgresRegistryRepository implements RegistryRepository {
             throw new IllegalStateException("Failed to check token", e);
         }
     }
+
+    // ── Admin Dashboard & CRUD ──────────────────────────────────────────────
+
+    @Override
+    public AdminDashboardStats getAdminDashboardStats() {
+        try (Connection conn = dataSource.getConnection()) {
+            long totalCreators = queryLong(conn, "SELECT COUNT(*) FROM creators");
+            long totalPlugins = queryLong(conn, "SELECT COUNT(*) FROM plugins");
+            long totalPluginVersions = queryLong(conn, "SELECT COUNT(*) FROM plugin_versions");
+            long totalPluginDownloads = queryLong(conn, "SELECT COALESCE(SUM(downloads), 0) FROM plugins");
+            long verifiedPlugins = queryLong(conn, "SELECT COUNT(*) FROM plugins WHERE verified = TRUE");
+
+            long totalRecipes = queryLong(conn, "SELECT COUNT(*) FROM recipes");
+            long totalRecipeVersions = queryLong(conn, "SELECT COUNT(*) FROM recipe_versions");
+            long totalRecipeDownloads = queryLong(conn, "SELECT COALESCE(SUM(downloads), 0) FROM recipes");
+
+            long activeTokens = queryLong(conn, "SELECT COUNT(*) FROM api_tokens WHERE revoked_at IS NULL");
+            long revokedTokens = queryLong(conn, "SELECT COUNT(*) FROM api_tokens WHERE revoked_at IS NOT NULL");
+            long totalInstallerDownloads = queryLong(conn, "SELECT COUNT(*) FROM installer_downloads");
+
+            Map<String, Long> pluginsByType = queryCounts(conn, "SELECT type, COUNT(*) FROM plugins GROUP BY type ORDER BY COUNT(*) DESC");
+            Map<String, Long> installerByKind = queryCounts(conn, "SELECT kind, COUNT(*) FROM installer_downloads GROUP BY kind ORDER BY COUNT(*) DESC");
+            Map<String, Long> downloadsByCountry = queryCounts(conn, """
+                    SELECT k, SUM(cnt) FROM (
+                        SELECT COALESCE(NULLIF(country, ''), 'unknown') AS k, COUNT(*) AS cnt FROM plugin_downloads GROUP BY 1
+                        UNION ALL
+                        SELECT COALESCE(NULLIF(country, ''), 'unknown') AS k, COUNT(*) AS cnt FROM installer_downloads GROUP BY 1
+                    ) t GROUP BY k ORDER BY SUM(cnt) DESC LIMIT 20
+                    """);
+            Map<String, Long> downloadsByClient = queryCounts(conn, """
+                    SELECT k, SUM(cnt) FROM (
+                        SELECT COALESCE(NULLIF(client_type, ''), 'unknown') AS k, COUNT(*) AS cnt FROM plugin_downloads GROUP BY 1
+                        UNION ALL
+                        SELECT COALESCE(NULLIF(client_type, ''), 'unknown') AS k, COUNT(*) AS cnt FROM installer_downloads GROUP BY 1
+                    ) t GROUP BY k ORDER BY SUM(cnt) DESC LIMIT 20
+                    """);
+
+            List<PluginSummary> topPlugins = searchPlugins(PluginFilter.normalized(null, null, null, null, "popular", 1, 10)).items();
+            List<RecipeSummary> topRecipes = new ArrayList<>();
+            try (PreparedStatement ps = conn.prepareStatement("""
+                    SELECT r.name, r.latest_version, r.description, r.plugins, r.downloads, r.updated_at,
+                           c.username, c.avatar_url, c.profile_url
+                    FROM recipes r JOIN creators c ON r.author_id = c.id
+                    ORDER BY r.downloads DESC, r.updated_at DESC LIMIT 10
+                    """);
+                 ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    topRecipes.add(new RecipeSummary(
+                            rs.getString("name"),
+                            rs.getString("latest_version"),
+                            rs.getString("description"),
+                            new AuthorSummary(rs.getString("username"), rs.getString("avatar_url"), rs.getString("profile_url")),
+                            Arrays.asList((String[]) rs.getArray("plugins").getArray()),
+                            rs.getLong("downloads"),
+                            rs.getTimestamp("updated_at").toInstant()
+                    ));
+                }
+            }
+
+            Map<String, Long> pluginDaily = queryCounts(conn, """
+                    SELECT TO_CHAR(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS d, COUNT(*)
+                    FROM plugin_downloads
+                    WHERE created_at >= NOW() - INTERVAL '14 days'
+                    GROUP BY d
+                    """);
+            Map<String, Long> installerDaily = queryCounts(conn, """
+                    SELECT TO_CHAR(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS d, COUNT(*)
+                    FROM installer_downloads
+                    WHERE created_at >= NOW() - INTERVAL '14 days'
+                    GROUP BY d
+                    """);
+            List<DailyCount> dailyActivity = new ArrayList<>();
+            java.time.LocalDate today = java.time.LocalDate.now(java.time.ZoneOffset.UTC);
+            for (int i = 13; i >= 0; i--) {
+                String day = today.minusDays(i).toString();
+                dailyActivity.add(new DailyCount(day, pluginDaily.getOrDefault(day, 0L), installerDaily.getOrDefault(day, 0L)));
+            }
+
+            List<RecentEvent> recentEvents = new ArrayList<>();
+            try (PreparedStatement ps = conn.prepareStatement("""
+                    SELECT kind, target, detail, country, client_type, created_at FROM (
+                        SELECT 'plugin_download' AS kind, plugin_id || '@' || version AS target, 'Plugin download' AS detail,
+                               COALESCE(NULLIF(country, ''), 'unknown') AS country, COALESCE(NULLIF(client_type, ''), 'unknown') AS client_type, created_at
+                        FROM plugin_downloads
+                        UNION ALL
+                        SELECT 'installer_download' AS kind, 'install.' || kind AS target, 'Installer download' AS detail,
+                               COALESCE(NULLIF(country, ''), 'unknown') AS country, COALESCE(NULLIF(client_type, ''), 'unknown') AS client_type, created_at
+                        FROM installer_downloads
+                        UNION ALL
+                        SELECT 'plugin_publish' AS kind, plugin_id || '@' || version AS target, 'Plugin published' AS detail,
+                               '-' AS country, 'registry' AS client_type, created_at
+                        FROM plugin_versions
+                        UNION ALL
+                        SELECT 'recipe_publish' AS kind, recipe_name || '@' || version AS target, 'Recipe published' AS detail,
+                               '-' AS country, 'registry' AS client_type, created_at
+                        FROM recipe_versions
+                    ) ev ORDER BY created_at DESC LIMIT 20
+                    """);
+                 ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    recentEvents.add(new RecentEvent(
+                            rs.getString("kind"),
+                            rs.getString("target"),
+                            rs.getString("detail"),
+                            rs.getString("country"),
+                            rs.getString("client_type"),
+                            rs.getTimestamp("created_at").toInstant()
+                    ));
+                }
+            }
+
+            return new AdminDashboardStats(
+                    totalCreators, totalPlugins, totalPluginVersions, totalPluginDownloads, verifiedPlugins,
+                    totalRecipes, totalRecipeVersions, totalRecipeDownloads,
+                    activeTokens, revokedTokens, totalInstallerDownloads,
+                    pluginsByType, installerByKind, downloadsByCountry, downloadsByClient,
+                    topPlugins, topRecipes, dailyActivity, recentEvents
+            );
+        } catch (SQLException e) {
+            throw new IllegalStateException("Failed to load admin dashboard stats", e);
+        }
+    }
+
+    @Override
+    public List<AdminCreatorView> listAllCreators() {
+        String sql = """
+                SELECT c.id, c.github_id, c.username, c.display_name, c.avatar_url, c.profile_url, c.created_at, c.updated_at,
+                       (SELECT COUNT(*) FROM plugins p WHERE p.author_id = c.id) AS plugin_count,
+                       (SELECT COUNT(*) FROM recipes r WHERE r.author_id = c.id) AS recipe_count,
+                       (SELECT COUNT(*) FROM api_tokens t WHERE t.creator_id = c.id AND t.revoked_at IS NULL) AS token_count
+                FROM creators c
+                ORDER BY c.id ASC
+                """;
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            List<AdminCreatorView> out = new ArrayList<>();
+            while (rs.next()) {
+                out.add(new AdminCreatorView(
+                        rs.getLong("id"),
+                        rs.getLong("github_id"),
+                        rs.getString("username"),
+                        rs.getString("display_name"),
+                        rs.getString("avatar_url"),
+                        rs.getString("profile_url"),
+                        rs.getLong("plugin_count"),
+                        rs.getLong("recipe_count"),
+                        rs.getLong("token_count"),
+                        rs.getTimestamp("created_at").toInstant(),
+                        rs.getTimestamp("updated_at").toInstant()
+                ));
+            }
+            return out;
+        } catch (SQLException e) {
+            throw new IllegalStateException("Failed to list creators", e);
+        }
+    }
+
+    @Override
+    public Creator createCreatorAdmin(long githubId, String username, String displayName, String avatarUrl, String profileUrl) {
+        String sql = """
+                INSERT INTO creators (github_id, username, display_name, avatar_url, profile_url)
+                VALUES (?, ?, ?, ?, ?)
+                RETURNING id, github_id, username, display_name, avatar_url, profile_url, created_at, updated_at
+                """;
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, githubId);
+            ps.setString(2, username);
+            ps.setString(3, displayName);
+            ps.setString(4, avatarUrl);
+            ps.setString(5, profileUrl);
+            try (ResultSet rs = ps.executeQuery()) {
+                rs.next();
+                return mapCreator(rs);
+            }
+        } catch (SQLException e) {
+            if ("23505".equals(e.getSQLState())) {
+                throw new IllegalArgumentException("Creator with that GitHub ID or username already exists");
+            }
+            throw new IllegalStateException("Failed to create creator", e);
+        }
+    }
+
+    @Override
+    public Optional<Creator> updateCreatorAdmin(long id, String username, String displayName, String avatarUrl, String profileUrl) {
+        String sql = """
+                UPDATE creators
+                SET username = ?, display_name = ?, avatar_url = ?, profile_url = ?, updated_at = NOW()
+                WHERE id = ?
+                RETURNING id, github_id, username, display_name, avatar_url, profile_url, created_at, updated_at
+                """;
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, username);
+            ps.setString(2, displayName);
+            ps.setString(3, avatarUrl);
+            ps.setString(4, profileUrl);
+            ps.setLong(5, id);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? Optional.of(mapCreator(rs)) : Optional.empty();
+            }
+        } catch (SQLException e) {
+            if ("23505".equals(e.getSQLState())) {
+                throw new IllegalArgumentException("Username already exists");
+            }
+            throw new IllegalStateException("Failed to update creator", e);
+        }
+    }
+
+    @Override
+    public boolean deleteCreatorAdmin(long id) {
+        try (Connection conn = dataSource.getConnection()) {
+            long ownedPlugins = queryLongParam(conn, "SELECT COUNT(*) FROM plugins WHERE author_id = ?", id);
+            long ownedRecipes = queryLongParam(conn, "SELECT COUNT(*) FROM recipes WHERE author_id = ?", id);
+            if (ownedPlugins > 0 || ownedRecipes > 0) {
+                throw new IllegalStateException("Creator owns " + ownedPlugins + " plugin(s) and " + ownedRecipes + " recipe(s). Reassign or delete them first.");
+            }
+            try (PreparedStatement ps = conn.prepareStatement("DELETE FROM creators WHERE id = ?")) {
+                ps.setLong(1, id);
+                return ps.executeUpdate() == 1;
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Failed to delete creator", e);
+        }
+    }
+
+    @Override
+    public boolean updatePluginAdmin(String id, long authorId, String type, String description, String repositoryUrl, boolean verified, List<String> tags, List<String> capabilities) {
+        String sql = """
+                UPDATE plugins
+                SET author_id = ?, type = ?, description = ?, repository_url = ?, verified = ?, tags = ?, capabilities = ?, updated_at = NOW()
+                WHERE id = ?
+                """;
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, authorId);
+            ps.setString(2, type);
+            ps.setString(3, description);
+            ps.setString(4, repositoryUrl);
+            ps.setBoolean(5, verified);
+            ps.setArray(6, conn.createArrayOf("text", (tags != null ? tags : List.<String>of()).toArray()));
+            ps.setArray(7, conn.createArrayOf("text", (capabilities != null ? capabilities : List.<String>of()).toArray()));
+            ps.setString(8, id);
+            return ps.executeUpdate() == 1;
+        } catch (SQLException e) {
+            if ("23503".equals(e.getSQLState())) {
+                throw new IllegalArgumentException("Author not found: " + authorId);
+            }
+            throw new IllegalStateException("Failed to update plugin", e);
+        }
+    }
+
+    @Override
+    public List<String> deletePluginAdmin(String id) {
+        try (Connection conn = dataSource.getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                List<String> keys = new ArrayList<>();
+                try (PreparedStatement ps = conn.prepareStatement("SELECT storage_key FROM plugin_versions WHERE plugin_id = ?")) {
+                    ps.setString(1, id);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        while (rs.next()) {
+                            keys.add(rs.getString("storage_key"));
+                        }
+                    }
+                }
+                try (PreparedStatement ps = conn.prepareStatement("DELETE FROM plugins WHERE id = ?")) {
+                    ps.setString(1, id);
+                    ps.executeUpdate();
+                }
+                conn.commit();
+                return keys;
+            } catch (SQLException e) {
+                conn.rollback();
+                throw e;
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Failed to delete plugin", e);
+        }
+    }
+
+    @Override
+    public Optional<String> deletePluginVersionAdmin(String pluginId, String version) {
+        try (Connection conn = dataSource.getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                String storageKey = null;
+                try (PreparedStatement ps = conn.prepareStatement("DELETE FROM plugin_versions WHERE plugin_id = ? AND version = ? RETURNING storage_key")) {
+                    ps.setString(1, pluginId);
+                    ps.setString(2, version);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (rs.next()) {
+                            storageKey = rs.getString("storage_key");
+                        }
+                    }
+                }
+                if (storageKey == null) {
+                    conn.rollback();
+                    return Optional.empty();
+                }
+                String nextLatest = null;
+                try (PreparedStatement ps = conn.prepareStatement("SELECT version FROM plugin_versions WHERE plugin_id = ? ORDER BY created_at DESC LIMIT 1")) {
+                    ps.setString(1, pluginId);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (rs.next()) {
+                            nextLatest = rs.getString("version");
+                        }
+                    }
+                }
+                if (nextLatest == null) {
+                    try (PreparedStatement ps = conn.prepareStatement("DELETE FROM plugins WHERE id = ?")) {
+                        ps.setString(1, pluginId);
+                        ps.executeUpdate();
+                    }
+                } else {
+                    try (PreparedStatement ps = conn.prepareStatement("UPDATE plugins SET latest_version = ?, updated_at = NOW() WHERE id = ?")) {
+                        ps.setString(1, nextLatest);
+                        ps.setString(2, pluginId);
+                        ps.executeUpdate();
+                    }
+                }
+                conn.commit();
+                return Optional.of(storageKey);
+            } catch (SQLException e) {
+                conn.rollback();
+                throw e;
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Failed to delete plugin version", e);
+        }
+    }
+
+    @Override
+    public boolean updateRecipeAdmin(String name, long authorId, String description, List<String> recipePlugins, JsonNode latestRecipeJson) {
+        try (Connection conn = dataSource.getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                int updated;
+                try (PreparedStatement ps = conn.prepareStatement("UPDATE recipes SET author_id = ?, description = ?, plugins = ?, updated_at = NOW() WHERE name = ?")) {
+                    ps.setLong(1, authorId);
+                    ps.setString(2, description);
+                    ps.setArray(3, conn.createArrayOf("text", (recipePlugins != null ? recipePlugins : List.<String>of()).toArray()));
+                    ps.setString(4, name);
+                    updated = ps.executeUpdate();
+                }
+                if (updated == 0) {
+                    conn.rollback();
+                    return false;
+                }
+                if (latestRecipeJson != null) {
+                    try (PreparedStatement ps = conn.prepareStatement("""
+                            UPDATE recipe_versions SET recipe_json = ?::jsonb
+                            WHERE recipe_name = ? AND version = (SELECT latest_version FROM recipes WHERE name = ?)
+                            """)) {
+                        ps.setString(1, latestRecipeJson.toString());
+                        ps.setString(2, name);
+                        ps.setString(3, name);
+                        ps.executeUpdate();
+                    }
+                }
+                conn.commit();
+                return true;
+            } catch (SQLException e) {
+                conn.rollback();
+                if ("23503".equals(e.getSQLState())) {
+                    throw new IllegalArgumentException("Author not found: " + authorId);
+                }
+                throw e;
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Failed to update recipe", e);
+        }
+    }
+
+    @Override
+    public boolean deleteRecipeAdmin(String name) {
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement("DELETE FROM recipes WHERE name = ?")) {
+            ps.setString(1, name);
+            return ps.executeUpdate() == 1;
+        } catch (SQLException e) {
+            throw new IllegalStateException("Failed to delete recipe", e);
+        }
+    }
+
+    @Override
+    public boolean deleteRecipeVersionAdmin(String name, String version) {
+        try (Connection conn = dataSource.getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                int deleted;
+                try (PreparedStatement ps = conn.prepareStatement("DELETE FROM recipe_versions WHERE recipe_name = ? AND version = ?")) {
+                    ps.setString(1, name);
+                    ps.setString(2, version);
+                    deleted = ps.executeUpdate();
+                }
+                if (deleted == 0) {
+                    conn.rollback();
+                    return false;
+                }
+                String nextLatest = null;
+                try (PreparedStatement ps = conn.prepareStatement("SELECT version FROM recipe_versions WHERE recipe_name = ? ORDER BY created_at DESC LIMIT 1")) {
+                    ps.setString(1, name);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (rs.next()) {
+                            nextLatest = rs.getString("version");
+                        }
+                    }
+                }
+                if (nextLatest == null) {
+                    try (PreparedStatement ps = conn.prepareStatement("DELETE FROM recipes WHERE name = ?")) {
+                        ps.setString(1, name);
+                        ps.executeUpdate();
+                    }
+                } else {
+                    try (PreparedStatement ps = conn.prepareStatement("UPDATE recipes SET latest_version = ?, updated_at = NOW() WHERE name = ?")) {
+                        ps.setString(1, nextLatest);
+                        ps.setString(2, name);
+                        ps.executeUpdate();
+                    }
+                }
+                conn.commit();
+                return true;
+            } catch (SQLException e) {
+                conn.rollback();
+                throw e;
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Failed to delete recipe version", e);
+        }
+    }
+
+    @Override
+    public List<AdminTokenView> listAllApiTokens() {
+        String sql = """
+                SELECT t.id, t.creator_id, c.username AS creator_username, t.name, t.prefix, t.created_at, t.last_used_at, t.revoked_at
+                FROM api_tokens t
+                JOIN creators c ON t.creator_id = c.id
+                ORDER BY t.created_at DESC, t.id DESC
+                """;
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            List<AdminTokenView> out = new ArrayList<>();
+            while (rs.next()) {
+                Timestamp used = rs.getTimestamp("last_used_at");
+                Timestamp revoked = rs.getTimestamp("revoked_at");
+                out.add(new AdminTokenView(
+                        rs.getLong("id"),
+                        rs.getLong("creator_id"),
+                        rs.getString("creator_username"),
+                        rs.getString("name"),
+                        rs.getString("prefix"),
+                        rs.getTimestamp("created_at").toInstant(),
+                        used == null ? null : used.toInstant(),
+                        revoked == null ? null : revoked.toInstant()
+                ));
+            }
+            return out;
+        } catch (SQLException e) {
+            throw new IllegalStateException("Failed to list all tokens", e);
+        }
+    }
+
+    @Override
+    public boolean updateApiTokenAdmin(long tokenId, String name, boolean revoked) {
+        String sql = """
+                UPDATE api_tokens
+                SET name = COALESCE(NULLIF(?, ''), name),
+                    revoked_at = CASE WHEN ? THEN COALESCE(revoked_at, NOW()) ELSE NULL END
+                WHERE id = ?
+                """;
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, name == null ? "" : name.trim());
+            ps.setBoolean(2, revoked);
+            ps.setLong(3, tokenId);
+            return ps.executeUpdate() == 1;
+        } catch (SQLException e) {
+            throw new IllegalStateException("Failed to update token", e);
+        }
+    }
+
+    @Override
+    public boolean deleteApiTokenAdmin(long tokenId) {
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement("DELETE FROM api_tokens WHERE id = ?")) {
+            ps.setLong(1, tokenId);
+            return ps.executeUpdate() == 1;
+        } catch (SQLException e) {
+            throw new IllegalStateException("Failed to delete token", e);
+        }
+    }
+
+    private static long queryLong(Connection conn, String sql) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            return rs.next() ? rs.getLong(1) : 0L;
+        }
+    }
+
+    private static long queryLongParam(Connection conn, String sql, long param) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, param);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getLong(1) : 0L;
+            }
+        }
+    }
+
+    private static Map<String, Long> queryCounts(Connection conn, String sql) throws SQLException {
+        Map<String, Long> out = new LinkedHashMap<>();
+        try (PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                out.put(rs.getString(1), rs.getLong(2));
+            }
+        }
+        return out;
+    }
 }

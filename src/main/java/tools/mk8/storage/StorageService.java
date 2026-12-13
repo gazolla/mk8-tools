@@ -11,5 +11,7 @@ public interface StorageService {
 
     Optional<byte[]> get(String key);
 
+    default void delete(String key) {}
+
     String type();
 }

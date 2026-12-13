@@ -84,4 +84,34 @@ public interface RegistryRepository {
 
     /** The creator owning a live token with this hash (its last use is recorded). */
     Optional<Creator> findCreatorByApiToken(String tokenHash);
+
+    // ── Admin Dashboard & CRUD ──────────────────────────────────────────────
+
+    AdminDashboardStats getAdminDashboardStats();
+
+    List<AdminCreatorView> listAllCreators();
+
+    Creator createCreatorAdmin(long githubId, String username, String displayName, String avatarUrl, String profileUrl);
+
+    Optional<Creator> updateCreatorAdmin(long id, String username, String displayName, String avatarUrl, String profileUrl);
+
+    boolean deleteCreatorAdmin(long id);
+
+    boolean updatePluginAdmin(String id, long authorId, String type, String description, String repositoryUrl, boolean verified, List<String> tags, List<String> capabilities);
+
+    List<String> deletePluginAdmin(String id);
+
+    Optional<String> deletePluginVersionAdmin(String pluginId, String version);
+
+    boolean updateRecipeAdmin(String name, long authorId, String description, List<String> plugins, JsonNode latestRecipeJson);
+
+    boolean deleteRecipeAdmin(String name);
+
+    boolean deleteRecipeVersionAdmin(String name, String version);
+
+    List<AdminTokenView> listAllApiTokens();
+
+    boolean updateApiTokenAdmin(long tokenId, String name, boolean revoked);
+
+    boolean deleteApiTokenAdmin(long tokenId);
 }

@@ -14,7 +14,9 @@ import java.util.Optional;
 public class SessionService {
 
     public static final String SESSION_COOKIE = "mk8_session";
+    public static final String ADMIN_COOKIE = "mk8_admin";
     private static final long SESSION_TTL_SECONDS = 7 * 24 * 3600L;
+    private static final long ADMIN_TTL_SECONDS = 12 * 3600L;
 
     public record SessionUser(long creatorId, String username) {}
 
@@ -72,6 +74,43 @@ public class SessionService {
             return false;
         }
         return constantTimeEquals(createCsrfToken(creatorId), token);
+    }
+
+    public String createAdminSessionToken() {
+        long expiresAt = Instant.now().getEpochSecond() + ADMIN_TTL_SECONDS;
+        String payload = "admin." + expiresAt;
+        return payload + "." + hmac(payload);
+    }
+
+    public boolean verifyAdminSessionToken(String token) {
+        if (token == null || token.isBlank()) {
+            return false;
+        }
+        String[] parts = token.split("\\.");
+        if (parts.length != 3 || !"admin".equals(parts[0])) {
+            return false;
+        }
+        String payload = parts[0] + "." + parts[1];
+        if (!constantTimeEquals(hmac(payload), parts[2])) {
+            return false;
+        }
+        try {
+            long expiresAt = Long.parseLong(parts[1]);
+            return Instant.now().getEpochSecond() <= expiresAt;
+        } catch (NumberFormatException e) {
+            return false;
+        }
+    }
+
+    public String createAdminCsrfToken() {
+        return hmac("csrf.admin");
+    }
+
+    public boolean verifyAdminCsrfToken(String token) {
+        if (token == null || token.isBlank()) {
+            return false;
+        }
+        return constantTimeEquals(createAdminCsrfToken(), token);
     }
 
     private String hmac(String data) {

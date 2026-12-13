@@ -126,6 +126,68 @@ public final class Models {
             Map<String, Long> byClient
     ) {}
 
+    public record AdminCreatorView(
+            long id,
+            long githubId,
+            String username,
+            String displayName,
+            String avatarUrl,
+            String profileUrl,
+            long pluginCount,
+            long recipeCount,
+            long activeTokenCount,
+            Instant createdAt,
+            Instant updatedAt
+    ) {}
+
+    public record AdminTokenView(
+            long id,
+            long creatorId,
+            String creatorUsername,
+            String name,
+            String prefix,
+            Instant createdAt,
+            Instant lastUsedAt,
+            Instant revokedAt
+    ) {}
+
+    public record DailyCount(
+            String date,
+            long pluginDownloads,
+            long installerDownloads
+    ) {}
+
+    public record RecentEvent(
+            String kind,
+            String target,
+            String detail,
+            String country,
+            String clientType,
+            Instant createdAt
+    ) {}
+
+    public record AdminDashboardStats(
+            long totalCreators,
+            long totalPlugins,
+            long totalPluginVersions,
+            long totalPluginDownloads,
+            long verifiedPlugins,
+            long totalRecipes,
+            long totalRecipeVersions,
+            long totalRecipeDownloads,
+            long activeTokens,
+            long revokedTokens,
+            long totalInstallerDownloads,
+            Map<String, Long> pluginsByType,
+            Map<String, Long> installerByKind,
+            Map<String, Long> downloadsByCountry,
+            Map<String, Long> downloadsByClient,
+            List<PluginSummary> topPlugins,
+            List<RecipeSummary> topRecipes,
+            List<DailyCount> dailyActivity,
+            List<RecentEvent> recentEvents
+    ) {}
+
     public record PluginFilter(
             String query,
             String type,

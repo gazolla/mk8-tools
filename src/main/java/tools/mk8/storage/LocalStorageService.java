@@ -46,6 +46,18 @@ public class LocalStorageService implements StorageService {
     }
 
     @Override
+    public void delete(String key) {
+        if (key == null || key.isBlank()) {
+            return;
+        }
+        try {
+            Files.deleteIfExists(resolveSafe(key));
+        } catch (IOException ignored) {
+            // best-effort cleanup
+        }
+    }
+
+    @Override
     public String type() {
         return "local";
     }

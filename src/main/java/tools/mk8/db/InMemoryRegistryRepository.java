@@ -15,7 +15,7 @@ public class InMemoryRegistryRepository implements RegistryRepository {
 
     private static final class StoredPlugin {
         final String id;
-        final long authorId;
+        long authorId;
         String type;
         String latestVersion;
         String description;
@@ -36,7 +36,7 @@ public class InMemoryRegistryRepository implements RegistryRepository {
 
     private static final class StoredRecipe {
         final String name;
-        final long authorId;
+        long authorId;
         String latestVersion;
         String description;
         List<String> plugins = List.of();
@@ -50,8 +50,8 @@ public class InMemoryRegistryRepository implements RegistryRepository {
         }
     }
 
-    private record DownloadEvent(String pluginId, String version, String country, String clientType) {}
-    private record InstallerEvent(String kind, String country, String clientType) {}
+    private record DownloadEvent(String pluginId, String version, String country, String clientType, Instant createdAt) {}
+    private record InstallerEvent(String kind, String country, String clientType, Instant createdAt) {}
 
     private final AtomicLong creatorSeq = new AtomicLong(1);
     private final Map<Long, Creator> creatorsById = new ConcurrentHashMap<>();
@@ -268,7 +268,8 @@ public class InMemoryRegistryRepository implements RegistryRepository {
                 pluginId,
                 version,
                 country != null && !country.isBlank() ? country : "unknown",
-                clientType != null && !clientType.isBlank() ? clientType : "unknown"
+                clientType != null && !clientType.isBlank() ? clientType : "unknown",
+                Instant.now()
         ));
     }
 
@@ -298,7 +299,8 @@ public class InMemoryRegistryRepository implements RegistryRepository {
         installerEvents.add(new InstallerEvent(
                 kind,
                 country != null && !country.isBlank() ? country : "unknown",
-                clientType != null && !clientType.isBlank() ? clientType : "unknown"
+                clientType != null && !clientType.isBlank() ? clientType : "unknown",
+                Instant.now()
         ));
     }
 
@@ -360,5 +362,242 @@ public class InMemoryRegistryRepository implements RegistryRepository {
             }
         }
         return Optional.empty();
+    }
+
+    // ── Admin Dashboard & CRUD ──────────────────────────────────────────────
+
+    @Override
+    public synchronized AdminDashboardStats getAdminDashboardStats() {
+        long totalCreators = creatorsById.size();
+        long totalPlugins = plugins.size();
+        long totalPluginVersions = plugins.values().stream().mapToLong(p -> p.versions.size()).sum();
+        long totalPluginDownloads = plugins.values().stream().mapToLong(p -> p.downloads.get()).sum();
+        long verifiedPlugins = plugins.values().stream().filter(p -> p.verified).count();
+
+        long totalRecipes = recipes.size();
+        long totalRecipeVersions = recipes.values().stream().mapToLong(r -> r.versions.size()).sum();
+        long totalRecipeDownloads = recipes.values().stream().mapToLong(r -> r.downloads.get()).sum();
+
+        long activeTokens = tokens.values().stream().filter(t -> !t.revoked()).count();
+        long revokedTokens = tokens.values().stream().filter(StoredToken::revoked).count();
+
+        Map<String, Long> pluginsByType = new LinkedHashMap<>();
+        for (StoredPlugin p : plugins.values()) {
+            pluginsByType.merge(p.type, 1L, Long::sum);
+        }
+
+        Map<String, Long> installerByKind = new LinkedHashMap<>();
+        Map<String, Long> downloadsByCountry = new LinkedHashMap<>();
+        Map<String, Long> downloadsByClient = new LinkedHashMap<>();
+        Map<String, Long> pluginDaily = new LinkedHashMap<>();
+        Map<String, Long> installerDaily = new LinkedHashMap<>();
+        List<RecentEvent> events = new ArrayList<>();
+
+        synchronized (downloadEvents) {
+            for (DownloadEvent ev : downloadEvents) {
+                downloadsByCountry.merge(ev.country(), 1L, Long::sum);
+                downloadsByClient.merge(ev.clientType(), 1L, Long::sum);
+                String day = ev.createdAt().toString().substring(0, 10);
+                pluginDaily.merge(day, 1L, Long::sum);
+                events.add(new RecentEvent("plugin_download", ev.pluginId() + "@" + ev.version(), "Plugin download", ev.country(), ev.clientType(), ev.createdAt()));
+            }
+        }
+        long totalInstallerDownloads;
+        synchronized (installerEvents) {
+            totalInstallerDownloads = installerEvents.size();
+            for (InstallerEvent ev : installerEvents) {
+                installerByKind.merge(ev.kind(), 1L, Long::sum);
+                downloadsByCountry.merge(ev.country(), 1L, Long::sum);
+                downloadsByClient.merge(ev.clientType(), 1L, Long::sum);
+                String day = ev.createdAt().toString().substring(0, 10);
+                installerDaily.merge(day, 1L, Long::sum);
+                events.add(new RecentEvent("installer_download", "install." + ev.kind(), "Installer download", ev.country(), ev.clientType(), ev.createdAt()));
+            }
+        }
+
+        List<PluginSummary> topPlugins = searchPlugins(PluginFilter.normalized(null, null, null, null, "popular", 1, 10)).items();
+        List<RecipeSummary> topRecipes = searchRecipes(null).stream()
+                .sorted(Comparator.comparingLong(RecipeSummary::downloads).reversed())
+                .limit(10)
+                .toList();
+
+        List<DailyCount> dailyActivity = new ArrayList<>();
+        java.time.LocalDate today = java.time.LocalDate.now(java.time.ZoneOffset.UTC);
+        for (int i = 13; i >= 0; i--) {
+            String day = today.minusDays(i).toString();
+            dailyActivity.add(new DailyCount(day, pluginDaily.getOrDefault(day, 0L), installerDaily.getOrDefault(day, 0L)));
+        }
+
+        events.sort(Comparator.comparing(RecentEvent::createdAt).reversed());
+        if (events.size() > 20) {
+            events = new ArrayList<>(events.subList(0, 20));
+        }
+
+        return new AdminDashboardStats(
+                totalCreators, totalPlugins, totalPluginVersions, totalPluginDownloads, verifiedPlugins,
+                totalRecipes, totalRecipeVersions, totalRecipeDownloads,
+                activeTokens, revokedTokens, totalInstallerDownloads,
+                pluginsByType, installerByKind, downloadsByCountry, downloadsByClient,
+                topPlugins, topRecipes, dailyActivity, events
+        );
+    }
+
+    @Override
+    public synchronized List<AdminCreatorView> listAllCreators() {
+        return creatorsById.values().stream()
+                .sorted(Comparator.comparingLong(Creator::id))
+                .map(c -> new AdminCreatorView(
+                        c.id(), c.githubId(), c.username(), c.displayName(), c.avatarUrl(), c.profileUrl(),
+                        plugins.values().stream().filter(p -> p.authorId == c.id()).count(),
+                        recipes.values().stream().filter(r -> r.authorId == c.id()).count(),
+                        tokens.values().stream().filter(t -> t.creatorId() == c.id() && !t.revoked()).count(),
+                        c.createdAt(), c.updatedAt()
+                ))
+                .toList();
+    }
+
+    @Override
+    public synchronized Creator createCreatorAdmin(long githubId, String username, String displayName, String avatarUrl, String profileUrl) {
+        if (creatorIdByGithubId.containsKey(githubId)) {
+            throw new IllegalArgumentException("GitHub ID already exists");
+        }
+        boolean usernameTaken = creatorsById.values().stream().anyMatch(c -> c.username().equalsIgnoreCase(username));
+        if (usernameTaken) {
+            throw new IllegalArgumentException("Username already exists");
+        }
+        return upsertCreator(githubId, username, displayName, avatarUrl, profileUrl);
+    }
+
+    @Override
+    public synchronized Optional<Creator> updateCreatorAdmin(long id, String username, String displayName, String avatarUrl, String profileUrl) {
+        Creator prev = creatorsById.get(id);
+        if (prev == null) return Optional.empty();
+        boolean usernameTaken = creatorsById.values().stream()
+                .anyMatch(c -> c.id() != id && c.username().equalsIgnoreCase(username));
+        if (usernameTaken) {
+            throw new IllegalArgumentException("Username already exists");
+        }
+        Creator updated = new Creator(id, prev.githubId(), username, displayName, avatarUrl, profileUrl, prev.createdAt(), Instant.now());
+        creatorsById.put(id, updated);
+        return Optional.of(updated);
+    }
+
+    @Override
+    public synchronized boolean deleteCreatorAdmin(long id) {
+        Creator prev = creatorsById.get(id);
+        if (prev == null) return false;
+        long ownedPlugins = plugins.values().stream().filter(p -> p.authorId == id).count();
+        long ownedRecipes = recipes.values().stream().filter(r -> r.authorId == id).count();
+        if (ownedPlugins > 0 || ownedRecipes > 0) {
+            throw new IllegalStateException("Creator owns " + ownedPlugins + " plugin(s) and " + ownedRecipes + " recipe(s). Reassign or delete them first.");
+        }
+        tokens.values().removeIf(t -> t.creatorId() == id);
+        creatorsById.remove(id);
+        creatorIdByGithubId.remove(prev.githubId());
+        return true;
+    }
+
+    @Override
+    public synchronized boolean updatePluginAdmin(String id, long authorId, String type, String description, String repositoryUrl, boolean verified, List<String> tags, List<String> capabilities) {
+        StoredPlugin p = plugins.get(id);
+        if (p == null) return false;
+        if (!creatorsById.containsKey(authorId)) {
+            throw new IllegalArgumentException("Author not found: " + authorId);
+        }
+        p.authorId = authorId;
+        p.type = type;
+        p.description = description;
+        p.repositoryUrl = repositoryUrl;
+        p.verified = verified;
+        p.tags = tags != null ? List.copyOf(tags) : List.of();
+        p.capabilities = capabilities != null ? List.copyOf(capabilities) : List.of();
+        p.updatedAt = Instant.now();
+        return true;
+    }
+
+    @Override
+    public synchronized List<String> deletePluginAdmin(String id) {
+        StoredPlugin removed = plugins.remove(id);
+        if (removed == null) return List.of();
+        return removed.versions.stream().map(PluginVersionInfo::storageKey).toList();
+    }
+
+    @Override
+    public synchronized Optional<String> deletePluginVersionAdmin(String pluginId, String version) {
+        StoredPlugin p = plugins.get(pluginId);
+        if (p == null) return Optional.empty();
+        Optional<PluginVersionInfo> found = p.versions.stream().filter(v -> v.version().equals(version)).findFirst();
+        if (found.isEmpty()) return Optional.empty();
+        p.versions.removeIf(v -> v.version().equals(version));
+        if (p.versions.isEmpty()) {
+            plugins.remove(pluginId);
+        } else {
+            p.latestVersion = p.versions.get(0).version();
+            p.updatedAt = Instant.now();
+        }
+        return Optional.of(found.get().storageKey());
+    }
+
+    @Override
+    public synchronized boolean updateRecipeAdmin(String name, long authorId, String description, List<String> recipePlugins, JsonNode latestRecipeJson) {
+        StoredRecipe r = recipes.get(name);
+        if (r == null) return false;
+        if (!creatorsById.containsKey(authorId)) {
+            throw new IllegalArgumentException("Author not found: " + authorId);
+        }
+        r.authorId = authorId;
+        r.description = description;
+        r.plugins = recipePlugins != null ? List.copyOf(recipePlugins) : List.of();
+        if (latestRecipeJson != null && !r.versions.isEmpty()) {
+            RecipeVersionInfo latest = r.versions.get(0);
+            r.versions.set(0, new RecipeVersionInfo(latest.version(), latestRecipeJson, latest.createdAt()));
+        }
+        r.updatedAt = Instant.now();
+        return true;
+    }
+
+    @Override
+    public synchronized boolean deleteRecipeAdmin(String name) {
+        return recipes.remove(name) != null;
+    }
+
+    @Override
+    public synchronized boolean deleteRecipeVersionAdmin(String name, String version) {
+        StoredRecipe r = recipes.get(name);
+        if (r == null) return false;
+        boolean removed = r.versions.removeIf(v -> v.version().equals(version));
+        if (!removed) return false;
+        if (r.versions.isEmpty()) {
+            recipes.remove(name);
+        } else {
+            r.latestVersion = r.versions.get(0).version();
+            r.updatedAt = Instant.now();
+        }
+        return true;
+    }
+
+    @Override
+    public synchronized List<AdminTokenView> listAllApiTokens() {
+        return tokens.values().stream()
+                .sorted(Comparator.comparing(StoredToken::createdAt).reversed().thenComparing(StoredToken::id, Comparator.reverseOrder()))
+                .map(t -> {
+                    Creator c = creatorsById.get(t.creatorId());
+                    String username = c != null ? c.username() : "unknown";
+                    return new AdminTokenView(t.id(), t.creatorId(), username, t.name(), t.prefix(), t.createdAt(), t.lastUsedAt(), t.revoked() ? t.createdAt() : null);
+                })
+                .toList();
+    }
+
+    @Override
+    public synchronized boolean updateApiTokenAdmin(long tokenId, String name, boolean revoked) {
+        StoredToken t = tokens.get(tokenId);
+        if (t == null) return false;
+        tokens.put(tokenId, new StoredToken(t.id(), t.creatorId(), name != null && !name.isBlank() ? name : t.name(), t.prefix(), t.hash(), t.createdAt(), t.lastUsedAt(), revoked));
+        return true;
+    }
+
+    @Override
+    public synchronized boolean deleteApiTokenAdmin(long tokenId) {
+        return tokens.remove(tokenId) != null;
     }
 }
