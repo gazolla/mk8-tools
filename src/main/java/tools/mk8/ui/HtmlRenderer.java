@@ -1435,6 +1435,7 @@ Output: %s</code></pre>
                   <ul>
                     <li><strong>JDK 21 or newer</strong> (<code>java -version</code>) &mdash; auto-installed on Windows via <code>winget</code> if missing.</li>
                     <li><strong>JBang</strong> on your <code>PATH</code> (<code>jbang version</code>) &mdash; auto-installed by the setup script if missing.</li>
+                    <li><strong>git</strong> (<code>git --version</code>) &mdash; auto-installed on Windows via <code>winget</code> if missing; on macOS/Linux install it first (<code>brew install git</code>, <code>apt install git</code>).</li>
                     <li><strong>LLM API key:</strong> Kiwi agents use OpenRouter by default (<code>OPENROUTER_API_KEY</code>) or any OpenAI-compatible provider.</li>
                     <li><strong>Optional:</strong> <code>BRAVE_API_KEY</code> (web search) and a Telegram Bot Token.</li>
                   </ul>
@@ -1444,7 +1445,7 @@ Output: %s</code></pre>
                     <div class="tab-list" role="tablist" aria-label="Installer options">
                       <button id="tab-win" class="tab-btn" type="button" role="tab" aria-selected="true" aria-controls="panel-win" data-os="windows">Windows (PowerShell)</button>
                       <button id="tab-unix" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-unix" data-os="unix">macOS / Linux (Bash)</button>
-                      <button id="tab-zip" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-zip" data-os="zip">Download (.zip)</button>
+                      <button id="tab-zip" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-zip" data-os="zip">Manual (git)</button>
                     </div>
 
                     <div id="panel-win" role="tabpanel" aria-labelledby="tab-win">
@@ -1462,35 +1463,41 @@ Output: %s</code></pre>
                     </div>
 
                     <div id="panel-zip" role="tabpanel" aria-labelledby="tab-zip" hidden>
-                      <p>Download the MK8 + Kiwi archive, extract it, and run <code>jbang projects/Kiwi/Start.java</code>.</p>
-                      <div class="actions-row">
-                        <a class="btn btn-primary" href="/download/mk8-kiwi.zip">Download MK8 + Kiwi (.zip)</a>
-                      </div>
+                      <p>What the installer does, by hand: the platform at its latest release, then Kiwi from its recipe.</p>
+                      <pre><code>git clone https://github.com/gazolla/MK8.git ~/.mk8/platform
+cd ~/.mk8/platform
+git checkout $(git describe --tags --abbrev=0)
+jbang mk8 new kiwi kiwi
+jbang mk8 start kiwi</code></pre>
                     </div>
                     <span id="copy-install-status" class="visually-hidden" aria-live="polite"></span>
                   </section>
 
                   <h2>3. What the Installer Does</h2>
                   <ol>
-                    <li>Checks for JDK 21+ and JBang (installing JBang automatically if absent).</li>
-                    <li>Clones <code>https://github.com/gazolla/MK8.git</code> into <code>~/.mk8</code> (or downloads the archive if <code>git</code> is not installed; re-running updates cleanly).</li>
-                    <li>Creates the global <code>kiwi</code> launcher in <code>%USERPROFILE%\\.kiwi\\bin\\kiwi.cmd</code> (Windows) or <code>~/.local/bin/kiwi</code> (macOS/Linux).</li>
+                    <li>Checks for JDK 21+, git and JBang (installing what it can if absent).</li>
+                    <li>Puts the MK8 platform at its latest release (a tag <code>vX.Y.Z</code> of <code>https://github.com/gazolla/MK8.git</code>) in <code>~/.mk8/platform</code>, next to the package cache <code>~/.mk8/cache</code>.</li>
+                    <li>Builds Kiwi from its recipe on mk8.tools (<code>jbang mk8 new kiwi kiwi</code>): every plugin downloaded and SHA-256 checked, compiled, booted and tested before <code>~/.mk8/platform/projects/kiwi</code> exists; then offers the onboarding.</li>
+                    <li>Adds two commands in <code>%USERPROFILE%\\.kiwi\\bin</code> (Windows) or <code>~/.local/bin</code> (macOS/Linux): <code>kiwi</code> starts Kiwi, <code>mk8</code> runs any platform command from any folder.</li>
+                    <li>Run it again to update MK8 to the newest release; Kiwi is kept as it is.</li>
                   </ol>
 
                   <h2>4. First Boot, Dependencies &amp; Onboarding</h2>
-                  <p>Assemble <code>projects/kiwi</code> from its recipe, configure dependencies (LLM API key, Vault secrets, Telegram, browser), and start Kiwi:</p>
-                  <pre><code># Build Kiwi from the official recipe (downloads &amp; SHA-256 verifies plugins)
-jbang mk8 new kiwi kiwi
+                  <p>Start Kiwi, and set up its dependencies (LLM API key, Vault secrets, Telegram, browser) whenever you want:</p>
+                  <pre><code># Start Kiwi (with no keys yet, it offers the onboarding first)
+kiwi
 
-# Configure LLM key, plugin env vars, Telegram &amp; Vault secrets
-jbang mk8 onboard kiwi
-jbang mk8 onboard kiwi --check
+# Configure LLM key, plugin env vars, Telegram, Vault secrets &amp; browser
+mk8 onboard kiwi
+mk8 onboard kiwi --check
 
-# Start Kiwi
-jbang mk8 start kiwi</code></pre>
+# Other applications from recipes on mk8.tools
+mk8 recipes
+mk8 apps</code></pre>
+                  <p><code>mk8 &lt;command&gt;</code> is <code>jbang mk8 &lt;command&gt;</code> run inside <code>~/.mk8/platform</code> &mdash; there, <code>jbang mk8 onboard kiwi</code> does the same.</p>
 
                   <h2>5. MK8 Demo Projects</h2>
-                  <p>Want to explore the structural MK8 microkernel layer before running the full Kiwi assistant?</p>
+                  <p>Want to explore the structural MK8 microkernel layer before running the full Kiwi assistant? From <code>~/.mk8/platform</code>:</p>
                   <div tabindex="0" role="region" aria-labelledby="demos-caption" class="table-wrapper" style="margin-block-end: 1.5rem;">
                     <table>
                       <caption id="demos-caption" class="visually-hidden">MK8 demo projects</caption>
@@ -1528,6 +1535,9 @@ jbang mk8 start kiwi</code></pre>
                   <h2>6. Troubleshooting</h2>
                   <ul>
                     <li><strong><code>kiwi</code> command not found on Windows:</strong> open a new PowerShell window so the updated User <code>PATH</code> takes effect.</li>
+                    <li><strong><code>kiwi</code> command not found on macOS/Linux:</strong> add <code>~/.local/bin</code> to your <code>PATH</code>.</li>
+                    <li><strong>Web pages, PDFs and charts:</strong> they need a browser (Edge/Chrome, or Chromium downloaded by the onboarding): run <code>mk8 onboard kiwi</code>.</li>
+                    <li><strong>An older installation in <code>~/.mk8</code></strong> (MK8 and Kiwi in one folder): move it away, keeping what you want from its <code>projects/Kiwi</code>, and run the installer again.</li>
                     <li><strong>Slow first boot:</strong> JBang downloads Maven dependencies and caches compiled classes on the first run; subsequent starts are fast.</li>
                     <li><strong>Running multiple instances:</strong> set <code>MK8_SOCKET=/tmp/mk8/custom.sock</code> (or <code>-Dmk8.socket=...</code>) to isolate buses.</li>
                   </ul>
@@ -1548,6 +1558,7 @@ jbang mk8 start kiwi</code></pre>
                   <ul>
                     <li><strong>JDK 21 ou superior</strong> (<code>java -version</code>) &mdash; instalado automaticamente no Windows via <code>winget</code> se faltar.</li>
                     <li><strong>JBang</strong> no <code>PATH</code> (<code>jbang version</code>) &mdash; instalado automaticamente pelo script se faltar.</li>
+                    <li><strong>git</strong> (<code>git --version</code>) &mdash; instalado automaticamente no Windows via <code>winget</code> se faltar; no macOS/Linux, instale antes (<code>brew install git</code>, <code>apt install git</code>).</li>
                     <li><strong>Chave de LLM:</strong> os agentes do Kiwi usam OpenRouter por padrão (<code>OPENROUTER_API_KEY</code>) ou qualquer provedor compatível com OpenAI.</li>
                     <li><strong>Opcional:</strong> <code>BRAVE_API_KEY</code> (busca web) e Token de Bot do Telegram.</li>
                   </ul>
@@ -1557,7 +1568,7 @@ jbang mk8 start kiwi</code></pre>
                     <div class="tab-list" role="tablist" aria-label="Opções de instalação">
                       <button id="tab-win" class="tab-btn" type="button" role="tab" aria-selected="true" aria-controls="panel-win" data-os="windows">Windows (PowerShell)</button>
                       <button id="tab-unix" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-unix" data-os="unix">macOS / Linux (Bash)</button>
-                      <button id="tab-zip" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-zip" data-os="zip">Baixar (.zip)</button>
+                      <button id="tab-zip" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-zip" data-os="zip">Manual (git)</button>
                     </div>
 
                     <div id="panel-win" role="tabpanel" aria-labelledby="tab-win">
@@ -1575,35 +1586,41 @@ jbang mk8 start kiwi</code></pre>
                     </div>
 
                     <div id="panel-zip" role="tabpanel" aria-labelledby="tab-zip" hidden>
-                      <p>Baixe o arquivo do MK8 + Kiwi, extraia e execute <code>jbang projects/Kiwi/Start.java</code>.</p>
-                      <div class="actions-row">
-                        <a class="btn btn-primary" href="/download/mk8-kiwi.zip">Baixar MK8 + Kiwi (.zip)</a>
-                      </div>
+                      <p>O que o instalador faz, à mão: a plataforma na última versão, depois o Kiwi a partir da receita.</p>
+                      <pre><code>git clone https://github.com/gazolla/MK8.git ~/.mk8/platform
+cd ~/.mk8/platform
+git checkout $(git describe --tags --abbrev=0)
+jbang mk8 new kiwi kiwi
+jbang mk8 start kiwi</code></pre>
                     </div>
                     <span id="copy-install-status" class="visually-hidden" aria-live="polite"></span>
                   </section>
 
                   <h2>3. O que o instalador faz</h2>
                   <ol>
-                    <li>Verifica JDK 21+ e JBang (instalando o JBang automaticamente se não existir).</li>
-                    <li>Clona <code>https://github.com/gazolla/MK8.git</code> em <code>~/.mk8</code> (ou baixa o `.zip` se não houver <code>git</code>; rodar novamente atualiza o diretório).</li>
-                    <li>Cria o comando global <code>kiwi</code> em <code>%USERPROFILE%\\.kiwi\\bin\\kiwi.cmd</code> (Windows) ou <code>~/.local/bin/kiwi</code> (macOS/Linux).</li>
+                    <li>Verifica JDK 21+, git e JBang (instalando o que puder se faltar).</li>
+                    <li>Põe a plataforma MK8 na última versão (uma tag <code>vX.Y.Z</code> de <code>https://github.com/gazolla/MK8.git</code>) em <code>~/.mk8/platform</code>, ao lado do cache de pacotes <code>~/.mk8/cache</code>.</li>
+                    <li>Monta o Kiwi a partir da receita no mk8.tools (<code>jbang mk8 new kiwi kiwi</code>): cada plugin baixado e conferido pelo SHA-256, compilado, iniciado e testado antes de <code>~/.mk8/platform/projects/kiwi</code> existir; depois oferece o onboarding.</li>
+                    <li>Cria dois comandos em <code>%USERPROFILE%\\.kiwi\\bin</code> (Windows) ou <code>~/.local/bin</code> (macOS/Linux): <code>kiwi</code> inicia o Kiwi, <code>mk8</code> roda qualquer comando da plataforma de qualquer pasta.</li>
+                    <li>Rode de novo para atualizar o MK8 para a versão mais nova; o Kiwi fica como está.</li>
                   </ol>
 
                   <h2>4. Primeiro Boot, Dependências &amp; Onboarding</h2>
-                  <p>Monte <code>projects/kiwi</code> a partir da receita oficial, configure as dependências (chave de LLM, segredos do Vault, Telegram, navegador) e inicie o Kiwi:</p>
-                  <pre><code># Montar o Kiwi a partir da receita oficial (baixa e valida o SHA-256 dos plugins)
-jbang mk8 new kiwi kiwi
+                  <p>Inicie o Kiwi e configure as dependências (chave de LLM, segredos do Vault, Telegram, navegador) quando quiser:</p>
+                  <pre><code># Iniciar o Kiwi (sem chaves ainda, ele oferece o onboarding antes)
+kiwi
 
-# Configurar chave de LLM, variáveis dos plugins, Telegram e segredos do Vault
-jbang mk8 onboard kiwi
-jbang mk8 onboard kiwi --check
+# Configurar chave de LLM, variáveis dos plugins, Telegram, segredos do Vault e navegador
+mk8 onboard kiwi
+mk8 onboard kiwi --check
 
-# Iniciar o Kiwi
-jbang mk8 start kiwi</code></pre>
+# Outras aplicações a partir de receitas do mk8.tools
+mk8 recipes
+mk8 apps</code></pre>
+                  <p><code>mk8 &lt;comando&gt;</code> é o <code>jbang mk8 &lt;comando&gt;</code> rodado dentro de <code>~/.mk8/platform</code> &mdash; lá, <code>jbang mk8 onboard kiwi</code> faz o mesmo.</p>
 
                   <h2>5. Projetos Demo do MK8</h2>
-                  <p>Quer testar a camada estrutural do microkernel MK8 antes de rodar o Kiwi completo?</p>
+                  <p>Quer testar a camada estrutural do microkernel MK8 antes de rodar o Kiwi completo? A partir de <code>~/.mk8/platform</code>:</p>
                   <div tabindex="0" role="region" aria-labelledby="demos-caption" class="table-wrapper" style="margin-block-end: 1.5rem;">
                     <table>
                       <caption id="demos-caption" class="visually-hidden">Projetos demo do MK8</caption>
@@ -1641,6 +1658,9 @@ jbang mk8 start kiwi</code></pre>
                   <h2>6. Troubleshooting</h2>
                   <ul>
                     <li><strong>Comando <code>kiwi</code> não encontrado no Windows:</strong> abra uma nova janela do PowerShell para carregar o <code>PATH</code> atualizado.</li>
+                    <li><strong>Comando <code>kiwi</code> não encontrado no macOS/Linux:</strong> adicione <code>~/.local/bin</code> ao seu <code>PATH</code>.</li>
+                    <li><strong>Páginas web, PDFs e gráficos:</strong> precisam de um navegador (Edge/Chrome, ou o Chromium baixado pelo onboarding): rode <code>mk8 onboard kiwi</code>.</li>
+                    <li><strong>Uma instalação antiga em <code>~/.mk8</code></strong> (MK8 e Kiwi numa pasta só): tire-a do caminho, guardando o que quiser do <code>projects/Kiwi</code>, e rode o instalador de novo.</li>
                     <li><strong>Primeira execução demorada:</strong> o JBang baixa dependências Maven e gera cache na primeira vez; os próximos boots são rápidos.</li>
                     <li><strong>Múltiplas instâncias:</strong> defina <code>MK8_SOCKET=/tmp/mk8/custom.sock</code> (ou <code>-Dmk8.socket=...</code>) para isolar barramentos.</li>
                   </ul>

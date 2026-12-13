@@ -95,7 +95,8 @@ public class WebRoutes {
 
     private void downloadKiwiZip(Context ctx) {
         pluginService.recordInstallerDownload("zip", RequestMeta.country(ctx), RequestMeta.region(ctx), RequestMeta.clientType(ctx));
-        ctx.redirect("https://github.com/gazolla/MK8/archive/refs/heads/main.zip");
+        // MK8 no longer ships Kiwi: Kiwi is built from its recipe, so the old archive link leads to the installers.
+        ctx.redirect("/install");
     }
 
     private void installPs1(Context ctx) {

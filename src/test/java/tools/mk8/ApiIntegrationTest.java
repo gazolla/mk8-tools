@@ -72,6 +72,12 @@ class ApiIntegrationTest {
                 String html = res.body().string();
                 assertTrue(html.contains("install.ps1"));
                 assertTrue(html.contains("jbang mk8 onboard kiwi"));
+                assertTrue(html.contains("~/.mk8/platform") && html.contains("Manual (git)"));
+                assertFalse(html.contains("projects/Kiwi/Start.java") || html.contains("mk8-kiwi.zip"));
+            }
+            try (var res = client.get("/download/mk8-kiwi.zip")) {           // the old archive link: the installers
+                assertEquals(200, res.code());
+                assertTrue(res.body().string().contains("install.ps1"));
             }
             try (var res = client.get("/?lang=pt")) {
                 assertEquals(200, res.code());
@@ -90,7 +96,8 @@ class ApiIntegrationTest {
             try (var res = client.get("/api/stats/installers")) {
                 assertEquals(200, res.code());
                 JsonNode json = mapper.readTree(res.body().string());
-                assertEquals(2, json.get("total").asLong());
+                assertEquals(3, json.get("total").asLong());
+                assertEquals(1, json.get("byKind").get("zip").asLong());
                 assertEquals(1, json.get("byKind").get("ps1").asLong());
                 assertEquals(1, json.get("byKind").get("sh").asLong());
             }
