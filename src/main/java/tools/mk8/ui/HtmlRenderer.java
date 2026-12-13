@@ -174,7 +174,13 @@ jbang mk8 onboard kiwi --check</code></pre>
     public String renderAbout(AboutProfile profile, SessionService.SessionUser user, Lang lang) {
         String body = """
                 <article>
-                  <h1>%s</h1>
+                  <div class="page-banner">
+                    <img class="page-mascot" src="/img/kiwi-about.jpg" alt="Kiwi mascot with headphones and coffee" width="80" height="80" loading="lazy">
+                    <div>
+                      <h1>%s</h1>
+                      <p class="lead" style="margin:0;">%s</p>
+                    </div>
+                  </div>
                   <div class="card" style="margin-block-end: 1.5rem;">
                     <div class="page-banner" style="margin-block-end: 0.75rem;">
                       <img class="page-mascot" src="%s" alt="%s" width="80" height="80" style="border-radius: 999px;" loading="lazy">
@@ -210,6 +216,7 @@ jbang mk8 onboard kiwi --check</code></pre>
                 </article>
                 """.formatted(
                 t(lang, "About", "Sobre"),
+                t(lang, "People &amp; architecture behind MK8, Kiwi, and mk8.tools.", "Autoria e ecossistema por trás do MK8, Kiwi e mk8.tools."),
                 esc(profile.avatarUrl()),
                 esc(profile.name()),
                 esc(profile.name()),
@@ -521,8 +528,13 @@ Output: %s</code></pre>
                 : "<div class=\"alert\" role=\"alert\" aria-live=\"assertive\">" + esc(errorMessage) + "</div>";
         String body = """
                 <article>
-                  <h1>%s</h1>
-                  <p class="lead">%s</p>
+                  <div class="page-banner">
+                    <img class="page-mascot" src="/img/kiwi-tokens.jpg" alt="Kiwi mascot with digital access key" width="80" height="80" loading="lazy">
+                    <div>
+                      <h1>%s</h1>
+                      <p class="lead" style="margin:0;">%s</p>
+                    </div>
+                  </div>
                   %s
                   %s
                   <form class="form-stack" action="/tokens" method="POST">
@@ -657,6 +669,7 @@ Output: %s</code></pre>
         }
         String body = """
                 <div class="page-banner">
+                  <img class="page-mascot" src="/img/kiwi-recipes.jpg" alt="Kiwi chef mascot mixing a recipe" width="80" height="80" loading="lazy">
                   <div>
                     <h1>%s</h1>
                     <p class="lead" style="margin:0;">%s</p>
@@ -1446,11 +1459,16 @@ Output: %s</code></pre>
     private static String installEn() {
         return """
                 <article>
-                  <h1>Install MK8 &amp; Kiwi — Quickstart</h1>
-                  <p class="lead">
-                    Set up the MK8 microkernel and the Kiwi multi-agent application on Windows, macOS, or Linux.
-                    Every plugin runs as its own OS process launched by <strong>JBang</strong> on Java 21+.
-                  </p>
+                  <div class="page-banner">
+                    <img class="page-mascot" src="/img/kiwi-install.jpg" alt="Kiwi builder mascot ready to install" width="80" height="80" loading="lazy">
+                    <div>
+                      <h1>Install MK8 &amp; Kiwi — Quickstart</h1>
+                      <p class="lead" style="margin:0;">
+                        Set up the MK8 microkernel and the Kiwi multi-agent application on Windows, macOS, or Linux.
+                        Every plugin runs as its own OS process launched by <strong>JBang</strong> on Java 21+.
+                      </p>
+                    </div>
+                  </div>
 
                   <h2>1. Prerequisites</h2>
                   <ul>
@@ -1569,11 +1587,16 @@ mk8 apps</code></pre>
     private static String installPt() {
         return """
                 <article>
-                  <h1>Instalar MK8 &amp; Kiwi — Quickstart</h1>
-                  <p class="lead">
-                    Configure o microkernel MK8 e a aplicação multi-agente Kiwi no Windows, macOS ou Linux.
-                    Cada plugin roda em seu próprio processo do SO via <strong>JBang</strong> sobre Java 21+.
-                  </p>
+                  <div class="page-banner">
+                    <img class="page-mascot" src="/img/kiwi-install.jpg" alt="Mascote Kiwi pronto para instalar" width="80" height="80" loading="lazy">
+                    <div>
+                      <h1>Instalar MK8 &amp; Kiwi — Quickstart</h1>
+                      <p class="lead" style="margin:0;">
+                        Configure o microkernel MK8 e a aplicação multi-agente Kiwi no Windows, macOS ou Linux.
+                        Cada plugin roda em seu próprio processo do SO via <strong>JBang</strong> sobre Java 21+.
+                      </p>
+                    </div>
+                  </div>
 
                   <h2>1. Pré-requisitos</h2>
                   <ul>
