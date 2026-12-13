@@ -110,12 +110,16 @@ if (Test-Path $appDir) {
 }
 
 # -- The commands: mk8 and kiwi -----------------------------------------------
+# JBang's folder goes first on the commands' PATH: one installed just now may not be on a new
+# window's PATH yet, and MK8 starts the kernel and every plugin through 'jbang'.
+$jbangDir = Split-Path (Get-Command jbang.cmd -ErrorAction Stop | Select-Object -First 1).Source
 New-Item -ItemType Directory -Force -Path $binDir -ErrorAction Stop | Out-Null
 @"
 @echo off
 setlocal
+set "PATH=$jbangDir;%PATH%"
 pushd "$platform" >nul
-jbang launcher\mk8.java %*
+call jbang launcher\mk8.java %*
 set rc=%ERRORLEVEL%
 popd >nul
 exit /b %rc%

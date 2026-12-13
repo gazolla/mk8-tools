@@ -89,9 +89,13 @@ else
 fi
 
 # -- The commands: mk8 and kiwi --------------------------------------------------
+# JBang's folder goes first on the commands' PATH: one installed just now is on this script's PATH
+# only, and MK8 starts the kernel and every plugin through 'jbang'.
+JBANG_DIR="$(dirname "$(command -v jbang)")"
 mkdir -p "$BIN_DIR"
 cat > "$BIN_DIR/mk8" <<EOF
 #!/usr/bin/env bash
+export PATH="$JBANG_DIR:\$PATH"
 cd "$PLATFORM" && exec jbang launcher/mk8.java "\$@"
 EOF
 cat > "$BIN_DIR/kiwi" <<EOF
