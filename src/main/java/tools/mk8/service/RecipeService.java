@@ -77,9 +77,7 @@ public class RecipeService {
         if (!problems.isEmpty()) throw new BundleValidator.ValidationException("The recipe is not valid:\n- " + String.join("\n- ", problems));
 
         String name = r.path("recipe").asText(), version = r.path("version").asText();
-        Optional<Long> owner = repository.findRecipeAuthorId(name);
-        if (owner.isPresent() && owner.get() != authorId)
-            throw new PluginService.ForbiddenException("Recipe '" + name + "' is owned by another creator.");
+        PluginService.requirePublishable(repository, "recipe", name, version, repository.findRecipeAuthorId(name), authorId);
         if (repository.recipeVersionExists(name, version))
             throw new PluginService.ConflictException("Version '" + version + "' already exists for recipe '" + name + "'.");
 

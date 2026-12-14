@@ -267,6 +267,36 @@ public class PostgresRegistryRepository implements RegistryRepository {
     }
 
     @Override
+    public boolean isRetiredVersion(String kind, String name, String version) {
+        return queryExists("SELECT 1 FROM retired WHERE kind = ? AND name = ? AND version = ?", kind, name, version);
+    }
+
+    @Override
+    public Optional<Long> retiredOwner(String kind, String name) {
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement("SELECT author_id FROM retired WHERE kind = ? AND name = ? AND version = '' AND author_id IS NOT NULL")) {
+            ps.setString(1, kind);
+            ps.setString(2, name);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? Optional.of(rs.getLong(1)) : Optional.empty();
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Failed to read retired names", e);
+        }
+    }
+
+    private boolean queryExists(String sql, String... params) {
+        try (Connection conn = dataSource.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            for (int i = 0; i < params.length; i++) ps.setString(i + 1, params[i]);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Failed to query " + sql, e);
+        }
+    }
+
+    @Override
     public boolean versionExists(String pluginId, String version) {
         String sql = "SELECT 1 FROM plugin_versions WHERE plugin_id = ? AND version = ?";
         try (Connection conn = dataSource.getConnection();

@@ -97,10 +97,7 @@ public class PluginService {
     public PublishResult publish(long authorId, byte[] zipBytes, String repositoryUrl, String changelog) {
         BundleValidator.ValidatedBundle bundle = validator.validate(zipBytes);
 
-        Optional<Long> existingOwner = repository.findPluginAuthorId(bundle.id());
-        if (existingOwner.isPresent() && existingOwner.get() != authorId) {
-            throw new ForbiddenException("Plugin '" + bundle.id() + "' is owned by another creator.");
-        }
+        requirePublishable(repository, "plugin", bundle.id(), bundle.version(), repository.findPluginAuthorId(bundle.id()), authorId);
 
         JsonNode derivedFrom = bundle.manifest().get("derivedFrom");
         if (derivedFrom != null && derivedFrom.isTextual()) {
@@ -138,6 +135,23 @@ public class PluginService {
 
         return new PublishResult(bundle.id(), bundle.version(), bundle.sha256(), "/plugins/" + bundle.id());
     }
+
+    /**
+     * Who may publish name@version: the name's owner — or, for a name that was deleted, whoever held
+     * it — and a version number never used before, even if it was deleted since (a published
+     * version is a promise of exact bytes; a deleted one must not come back as other bytes).
+     */
+    static void requirePublishable(RegistryRepository repository, String kind, String name, String version,
+                                   Optional<Long> owner, long authorId) {
+        Optional<Long> holder = owner.isPresent() ? owner : repository.retiredOwner(kind, name);
+        if (holder.isPresent() && holder.get() != authorId)
+            throw new ForbiddenException(cap(kind) + " '" + name + "' is owned by another creator.");
+        if (repository.isRetiredVersion(kind, name, version))
+            throw new ConflictException("Version '" + version + "' of " + kind + " '" + name
+                    + "' was published and then deleted; a version number is never reused — publish a new one.");
+    }
+
+    private static String cap(String s) { return Character.toUpperCase(s.charAt(0)) + s.substring(1); }
 
     private static String sanitizeUrl(String url) {
         if (url == null || url.isBlank()) {

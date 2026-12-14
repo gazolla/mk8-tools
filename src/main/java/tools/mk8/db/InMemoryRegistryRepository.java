@@ -60,6 +60,22 @@ public class InMemoryRegistryRepository implements RegistryRepository {
     private final Map<String, StoredRecipe> recipes = new ConcurrentHashMap<>();
     private final List<DownloadEvent> downloadEvents = Collections.synchronizedList(new ArrayList<>());
     private final List<InstallerEvent> installerEvents = Collections.synchronizedList(new ArrayList<>());
+    /** As the "retired" table: "kind/name/version" ("" version = the whole name) → who held it (or -1). */
+    private final Map<String, Long> retired = new ConcurrentHashMap<>();
+
+    private void retire(String kind, String name, String version, long authorId) {
+        retired.putIfAbsent(kind + "/" + name + "/" + version, authorId);
+    }
+
+    @Override
+    public boolean isRetiredVersion(String kind, String name, String version) {
+        return retired.containsKey(kind + "/" + name + "/" + version);
+    }
+
+    @Override
+    public Optional<Long> retiredOwner(String kind, String name) {
+        return Optional.ofNullable(retired.get(kind + "/" + name + "/")).filter(a -> a >= 0);
+    }
 
     @Override
     public boolean isHealthy() {
@@ -519,6 +535,8 @@ public class InMemoryRegistryRepository implements RegistryRepository {
     public synchronized List<String> deletePluginAdmin(String id) {
         StoredPlugin removed = plugins.remove(id);
         if (removed == null) return List.of();
+        removed.versions.forEach(v -> retire("plugin", id, v.version(), -1));
+        retire("plugin", id, "", removed.authorId);
         return removed.versions.stream().map(PluginVersionInfo::storageKey).toList();
     }
 
@@ -529,8 +547,10 @@ public class InMemoryRegistryRepository implements RegistryRepository {
         Optional<PluginVersionInfo> found = p.versions.stream().filter(v -> v.version().equals(version)).findFirst();
         if (found.isEmpty()) return Optional.empty();
         p.versions.removeIf(v -> v.version().equals(version));
+        retire("plugin", pluginId, version, -1);
         if (p.versions.isEmpty()) {
             plugins.remove(pluginId);
+            retire("plugin", pluginId, "", p.authorId);
         } else {
             p.latestVersion = p.versions.get(0).version();
             p.updatedAt = Instant.now();
@@ -558,7 +578,11 @@ public class InMemoryRegistryRepository implements RegistryRepository {
 
     @Override
     public synchronized boolean deleteRecipeAdmin(String name) {
-        return recipes.remove(name) != null;
+        StoredRecipe removed = recipes.remove(name);
+        if (removed == null) return false;
+        removed.versions.forEach(v -> retire("recipe", name, v.version(), -1));
+        retire("recipe", name, "", removed.authorId);
+        return true;
     }
 
     @Override
@@ -567,8 +591,10 @@ public class InMemoryRegistryRepository implements RegistryRepository {
         if (r == null) return false;
         boolean removed = r.versions.removeIf(v -> v.version().equals(version));
         if (!removed) return false;
+        retire("recipe", name, version, -1);
         if (r.versions.isEmpty()) {
             recipes.remove(name);
+            retire("recipe", name, "", r.authorId);
         } else {
             r.latestVersion = r.versions.get(0).version();
             r.updatedAt = Instant.now();

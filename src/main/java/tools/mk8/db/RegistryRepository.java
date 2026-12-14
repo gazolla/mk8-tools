@@ -25,6 +25,12 @@ public interface RegistryRepository {
 
     boolean versionExists(String pluginId, String version);
 
+    /** A deleted version ("plugin"/"recipe", name, version) never comes back: its number stays taken. */
+    boolean isRetiredVersion(String kind, String name, String version);
+
+    /** Who held a deleted plugin or recipe name; empty when it was never deleted. */
+    Optional<Long> retiredOwner(String kind, String name);
+
     void publishPluginVersion(
             long authorId,
             String id,
