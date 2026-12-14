@@ -165,11 +165,11 @@ public class AdminHtmlRenderer {
                       </div>
                     </div>
                     <nav class="admin-tabs" aria-label="%s">
-                      <a href="/admin?tab=overview"%s>%s %s</a>
-                      <a href="/admin?tab=plugins"%s>%s Plugins <span class="count-pill">%d</span></a>
-                      <a href="/admin?tab=recipes"%s>%s %s <span class="count-pill">%d</span></a>
-                      <a href="/admin?tab=tokens"%s>%s Tokens <span class="count-pill">%d</span></a>
-                      <a href="/admin?tab=users"%s>%s %s <span class="count-pill">%d</span></a>
+                      <a href="/admin?tab=overview"%s><img class="admin-tab-img" src="/img/admin-dashboard.jpg" alt="" width="22" height="22"> %s</a>
+                      <a href="/admin?tab=plugins"%s><img class="admin-tab-img" src="/img/admin-plugins.jpg" alt="" width="22" height="22"> Plugins <span class="count-pill">%d</span></a>
+                      <a href="/admin?tab=recipes"%s><img class="admin-tab-img" src="/img/admin-recipes.jpg" alt="" width="22" height="22"> %s <span class="count-pill">%d</span></a>
+                      <a href="/admin?tab=tokens"%s><img class="admin-tab-img" src="/img/admin-tokens.jpg" alt="" width="22" height="22"> Tokens <span class="count-pill">%d</span></a>
+                      <a href="/admin?tab=users"%s><img class="admin-tab-img" src="/img/admin-users.jpg" alt="" width="22" height="22"> %s <span class="count-pill">%d</span></a>
                     </nav>
                     <div class="admin-actions">
                       %s
@@ -187,11 +187,11 @@ public class AdminHtmlRenderer {
                 </header>
                 """.formatted(
                 t(lang, "Admin sections", "Seções admin"),
-                tabAttr(activeTab, "overview"), svgIcon("activity"), t(lang, "Dashboard", "Dashboard"),
-                tabAttr(activeTab, "plugins"), svgIcon("box"), s.totalPlugins(),
-                tabAttr(activeTab, "recipes"), svgIcon("layers"), t(lang, "Recipes", "Receitas"), s.totalRecipes(),
-                tabAttr(activeTab, "tokens"), svgIcon("key"), s.activeTokens(),
-                tabAttr(activeTab, "users"), svgIcon("users"), t(lang, "Users", "Usuários"), s.totalCreators(),
+                tabAttr(activeTab, "overview"), t(lang, "Dashboard", "Dashboard"),
+                tabAttr(activeTab, "plugins"), s.totalPlugins(),
+                tabAttr(activeTab, "recipes"), t(lang, "Recipes", "Receitas"), s.totalRecipes(),
+                tabAttr(activeTab, "tokens"), s.activeTokens(),
+                tabAttr(activeTab, "users"), t(lang, "Users", "Usuários"), s.totalCreators(),
                 langSwitch,
                 t(lang, "Toggle theme", "Alternar tema"),
                 t(lang, "Public Site", "Site Público"),
@@ -215,9 +215,12 @@ public class AdminHtmlRenderer {
         sb.append("""
                 <section class="dash-hero" aria-labelledby="kpi-heading">
                   <div class="dash-hero-head">
-                    <div>
-                      <h1 id="kpi-heading" style="margin-block-end:0.25rem;">%s</h1>
-                      <p class="hint" style="margin:0;">%s</p>
+                    <div class="page-banner" style="margin:0;">
+                      <img class="page-mascot" src="/img/admin-dashboard.jpg" alt="Kiwi admin dashboard mascot" width="80" height="80">
+                      <div>
+                        <h1 id="kpi-heading" style="margin-block-end:0.25rem;">%s</h1>
+                        <p class="hint" style="margin:0;">%s</p>
+                      </div>
                     </div>
                     <div class="status-strip">
                       <span class="status-pill %s"><span class="pulse-dot"></span>%s · %s</span>
@@ -814,7 +817,10 @@ public class AdminHtmlRenderer {
 
     private String renderPluginsTab(String csrfToken, List<PluginSummary> plugins, List<AdminCreatorView> creators, PluginDetail editing, Lang lang) {
         StringBuilder sb = new StringBuilder();
-        sb.append("<h1>").append(t(lang, "Manage Plugins", "Gerenciar Plugins")).append("</h1>");
+        sb.append(adminTabBanner("/img/admin-plugins.jpg", "Kiwi admin plugins mascot",
+                t(lang, "Manage Plugins", "Gerenciar Plugins"),
+                t(lang, "Publish bundles, assign owners, verify releases, or prune versions.",
+                        "Publique pacotes, atribua autores, verifique releases ou remova versões.")));
 
         if (editing != null) {
             sb.append(renderPluginEditCard(csrfToken, editing, creators, lang));
@@ -986,7 +992,10 @@ public class AdminHtmlRenderer {
 
     private String renderRecipesTab(String csrfToken, List<RecipeSummary> recipes, List<AdminCreatorView> creators, RecipeDetail editing, Lang lang) {
         StringBuilder sb = new StringBuilder();
-        sb.append("<h1>").append(t(lang, "Manage Recipes", "Gerenciar Receitas")).append("</h1>");
+        sb.append(adminTabBanner("/img/admin-recipes.jpg", "Kiwi admin recipes mascot",
+                t(lang, "Manage Recipes", "Gerenciar Receitas"),
+                t(lang, "Create, edit, reassign, or clean up MK8 application recipes and versions.",
+                        "Crie, edite, reatribua ou limpe receitas e versões de aplicações MK8.")));
 
         if (editing != null) {
             sb.append(renderRecipeEditCard(csrfToken, editing, creators, lang));
@@ -1106,7 +1115,10 @@ public class AdminHtmlRenderer {
 
     private String renderTokensTab(String csrfToken, List<AdminTokenView> tokens, List<AdminCreatorView> creators, Lang lang) {
         StringBuilder sb = new StringBuilder();
-        sb.append("<h1>").append(t(lang, "Manage Publishing Tokens", "Gerenciar Tokens de Publicação")).append("</h1>");
+        sb.append(adminTabBanner("/img/admin-tokens.jpg", "Kiwi admin token vault mascot",
+                t(lang, "Manage Publishing Tokens", "Gerenciar Tokens de Publicação"),
+                t(lang, "Issue, rename, revoke, restore, or delete personal API publishing tokens.",
+                        "Emita, renomeie, revogue, restaure ou exclua tokens de publicação da API.")));
 
         sb.append("""
                 <section class="card" style="margin-block-end:1.5rem;">
@@ -1172,7 +1184,10 @@ public class AdminHtmlRenderer {
 
     private String renderUsersTab(String csrfToken, List<AdminCreatorView> creators, AdminCreatorView editing, Lang lang) {
         StringBuilder sb = new StringBuilder();
-        sb.append("<h1>").append(t(lang, "Manage Users (Creators)", "Gerenciar Usuários (Criadores)")).append("</h1>");
+        sb.append(adminTabBanner("/img/admin-users.jpg", "Kiwi admin users mascot",
+                t(lang, "Manage Users (Creators)", "Gerenciar Usuários (Criadores)"),
+                t(lang, "Create, edit, inspect contributions, and manage creator accounts.",
+                        "Crie, edite, consulte contribuições e gerencie contas de criadores.")));
 
         if (editing != null) {
             sb.append("""
@@ -1280,6 +1295,18 @@ public class AdminHtmlRenderer {
     }
 
     // ── Small Pure Helpers ───────────────────────────────────────────────────
+
+    private static String adminTabBanner(String imgPath, String alt, String title, String subtitle) {
+        return """
+                <div class="page-banner">
+                  <img class="page-mascot" src="%s" alt="%s" width="80" height="80" loading="lazy">
+                  <div>
+                    <h1 style="margin-block-end:0.2rem;">%s</h1>
+                    <p class="lead" style="margin:0;">%s</p>
+                  </div>
+                </div>
+                """.formatted(imgPath, esc(alt), title, subtitle);
+    }
 
     private static String svgIcon(String kind) {
         return switch (kind) {

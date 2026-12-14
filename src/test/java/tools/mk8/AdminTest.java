@@ -270,6 +270,11 @@ class AdminTest {
                 assertEquals(200, res.code());
                 String html = res.body().string();
                 assertTrue(html.contains("/css/app.css?v="));
+                assertTrue(html.contains("/img/admin-dashboard.jpg"));
+                assertTrue(html.contains("/img/admin-plugins.jpg"));
+                assertTrue(html.contains("/img/admin-recipes.jpg"));
+                assertTrue(html.contains("/img/admin-tokens.jpg"));
+                assertTrue(html.contains("/img/admin-users.jpg"));
                 assertTrue(html.contains("vel-svg"));
                 assertTrue(html.contains("spark-svg"));
                 assertTrue(html.contains("donut-svg"));

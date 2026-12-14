@@ -1076,6 +1076,15 @@ tbody th {
   object-fit: cover;
 }
 
+.admin-tab-img {
+  inline-size: 1.4rem;
+  block-size: 1.4rem;
+  border-radius: 0.35rem;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 1px solid rgb(255 255 255 / 0.14);
+}
+
 .admin-brand-title {
   margin-inline-end: 0.35rem;
 }
