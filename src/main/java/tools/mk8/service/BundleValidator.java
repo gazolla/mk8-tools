@@ -31,7 +31,8 @@ public class BundleValidator {
     );
     private static final Set<String> VALID_TYPES = Set.of("tool", "agent", "system");
     private static final Set<String> FORBIDDEN_EXTENSIONS = Set.of(
-            ".class", ".jar", ".db", ".env", ".key", ".sqlite", ".sqlite3", ".pem", ".p12", ".pfx", ".exe", ".dll", ".so"
+            ".class", ".jar", ".db", ".env", ".key", ".sqlite", ".sqlite3", ".pem", ".p12", ".pfx", ".exe", ".dll", ".so",
+            ".dylib", ".bat", ".cmd", ".ps1", ".sh"     // as the MK8 installer, which refuses them too
     );
     private static final List<Pattern> SECRET_PATTERNS = List.of(
             Pattern.compile("-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----"),
@@ -100,6 +101,10 @@ public class BundleValidator {
 
         if (!manifest.isObject()) {
             throw new ValidationException("plugin.json must be a JSON object.");
+        }
+        String runs = RunRules.problem(manifest, files);
+        if (runs != null) {
+            throw new ValidationException("The plugin would run code its SHA-256 does not cover — " + runs);
         }
 
         String id = requireText(manifest, "id");
