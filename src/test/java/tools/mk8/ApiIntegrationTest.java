@@ -113,7 +113,20 @@ class ApiIntegrationTest {
             }
             assertEquals(200, client.get("/terms").code());
             assertEquals(200, client.get("/privacy").code());
-            assertEquals(200, client.get("/security").code());
+            try (var res = client.get("/security")) {
+                assertEquals(200, res.code());
+                String html = res.body().string();
+                assertTrue(html.contains("What runs is what was published"));
+                assertTrue(html.contains("MK8 1.0.2+"));
+                assertFalse(html.contains("ghp_"));
+                assertFalse(html.contains("/admin"));
+            }
+            try (var res = client.get("/security?lang=pt")) {
+                assertEquals(200, res.code());
+                String html = res.body().string();
+                assertTrue(html.contains("O que roda é o que foi publicado"));
+                assertFalse(html.contains("ghp_"));
+            }
             assertEquals(200, client.get("/terms?lang=pt").code());
             try (var res = client.get("/create")) {
                 assertEquals(200, res.code());

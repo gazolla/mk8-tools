@@ -1023,7 +1023,8 @@ Output: %s</code></pre>
                   <ul>
                     <li>Include a non-empty <strong>English</strong> <code>README.md</code> (rendered on the plugin page).</li>
                     <li>Place files at the <code>.zip</code> root or inside a single <code>&lt;plugin-id&gt;/</code> directory (max 5 MB).</li>
-                    <li>Never include hidden files (<code>.env</code>, <code>.git</code>), binaries (<code>.class</code>, <code>.jar</code>, <code>.db</code>), or literal secrets.</li>
+                    <li>Never include hidden files (<code>.env</code>, <code>.git</code>), compiled/native binaries (<code>.class</code>, <code>.jar</code>, <code>.exe</code>, <code>.dll</code>, <code>.so</code>, <code>.dylib</code>), scripts (<code>.sh</code>, <code>.ps1</code>, <code>.bat</code>, <code>.cmd</code>), databases/keys (<code>.db</code>, <code>.sqlite</code>, <code>.key</code>), or literal secrets.</li>
+                    <li>Keep execution self-contained: <code>launch.command</code> / <code>setup.command</code> must invoke a local <code>jbang &lt;file&gt;.java</code> (or <code>java</code>) without URLs; use fixed Maven Central versions in <code>//DEPS</code> and avoid <code>//REPOS</code>, remote <code>//SOURCES</code>/<code>//FILES</code>, JVM agents, and <code>@Grab</code>. See <a href="/security">Security</a>.</li>
                     <li>If <code>idempotent: true</code> and <code>secrets</code> is non-empty, declare <code>cacheScope</code> (<code>"session"</code> or <code>"global"</code>).</li>
                   </ul>
 
@@ -1094,7 +1095,8 @@ Output: %s</code></pre>
                   <ul>
                     <li>Inclua um <code>README.md</code> não vazio <strong>em inglês</strong> (exibido na página do plugin).</li>
                     <li>Coloque os arquivos na raiz do <code>.zip</code> ou em uma pasta única <code>&lt;plugin-id&gt;/</code> (máx. 5 MB).</li>
-                    <li>Nunca inclua arquivos ocultos (<code>.env</code>, <code>.git</code>), binários (<code>.class</code>, <code>.jar</code>, <code>.db</code>) ou segredos literais.</li>
+                    <li>Nunca inclua arquivos ocultos (<code>.env</code>, <code>.git</code>), binários/bibliotecas nativas (<code>.class</code>, <code>.jar</code>, <code>.exe</code>, <code>.dll</code>, <code>.so</code>, <code>.dylib</code>), scripts (<code>.sh</code>, <code>.ps1</code>, <code>.bat</code>, <code>.cmd</code>), bancos/chaves (<code>.db</code>, <code>.sqlite</code>, <code>.key</code>) ou segredos literais.</li>
+                    <li>Mantenha a execução autocontida: <code>launch.command</code> e <code>setup.command</code> devem executar apenas <code>jbang &lt;arquivo&gt;.java</code> (ou <code>java</code>) local sem URLs; use versões fixas do Maven Central em <code>//DEPS</code> e não use <code>//REPOS</code>, URLs em <code>//SOURCES</code>/<code>//FILES</code>, agentes JVM ou <code>@Grab</code>. Veja <a href="/security?lang=pt">Segurança</a>.</li>
                     <li>Se <code>idempotent: true</code> e <code>secrets</code> não vazio, declare <code>cacheScope</code> (<code>"session"</code> ou <code>"global"</code>).</li>
                   </ul>
 
@@ -1144,7 +1146,11 @@ Output: %s</code></pre>
 
                 ## Security & Zip Rules
                 - Max 5 MB `.zip`, files at `.zip` root or inside one `<plugin-id>/` folder
-                - NO hidden files (`.env`, `.git`, `.DS_Store`), NO binaries (`.class`, `.jar`, `.db`, `.sqlite`, `.key`), NO literal API keys/tokens
+                - NO hidden files (`.env`, `.git`, `.DS_Store`), NO binaries or native libs (`.class`, `.jar`, `.exe`, `.dll`, `.so`, `.dylib`), NO scripts (`.sh`, `.ps1`, `.bat`, `.cmd`), NO databases/keys (`.db`, `.sqlite`, `.key`, `.pem`), NO literal API keys/tokens
+                - What runs is what was published:
+                  - `launch.command` (and optional `setup.command`) must be `["jbang", "<File>.java", ...]` (or `java`) with no URLs
+                  - `//DEPS` must use fixed Maven Central versions (NO `LATEST`, `RELEASE`, `SNAPSHOT`, ranges, or `${...}`)
+                  - NO `//REPOS`, NO URLs in `//SOURCES` or `//FILES`, NO `//JAVAAGENT`/`-javaagent`, and NO `@Grab`/`@GrabResolver`
                 - Package command (PowerShell):
                   `Compress-Archive -Path .\\<plugin-id>\\* -DestinationPath .\\<plugin-id>-<version>.zip -Force`
                 - Publish at https://mk8.tools/publish
@@ -1394,31 +1400,41 @@ Output: %s</code></pre>
     private static String securityEn() {
         return """
                 <article>
-                  <h1>Security &amp; Responsible Disclosure</h1>
+                  <h1>Security, Supply Chain &amp; Responsible Disclosure</h1>
                   <p class="lead">
-                    How <strong>mk8.tools</strong> filters uploaded bundles and how to report malicious plugins or vulnerabilities.
+                    How <strong>mk8.tools</strong> and the MK8 / Kiwi client verify published bundles and protect installations,
+                    and how to report vulnerabilities or malicious plugins.
                   </p>
 
-                  <h2>1. Automated Bundle Checks</h2>
+                  <h2>1. Automated Registry &amp; Bundle Rules</h2>
                   <ul>
-                    <li>Maximum 5 MB compressed size, 20 MB uncompressed limit, and 200 entries (anti-Zip Bomb).</li>
-                    <li>Path normalization rejecting directory traversal (<code>..</code>, absolute paths, drive letters).</li>
-                    <li>Rejection of hidden files (<code>.env</code>, <code>.git</code>) and compiled/binary artifacts (<code>.class</code>, <code>.jar</code>, <code>.db</code>, <code>.key</code>).</li>
-                    <li>Basic pattern scan against accidental literal API keys and private keys.</li>
-                    <li>SHA-256 checksum calculation (<code>X-Checksum-Sha256</code>) for download verification.</li>
+                    <li><strong>Archive safety:</strong> Maximum 5 MB compressed size, 20 MB uncompressed limit, up to 200 entries (anti-Zip Bomb), and strict path normalization rejecting directory traversal (<code>..</code>, absolute paths, drive letters).</li>
+                    <li><strong>Forbidden file types:</strong> Rejects hidden files (<code>.env</code>, <code>.git</code>), compiled and native binaries (<code>.class</code>, <code>.jar</code>, <code>.exe</code>, <code>.dll</code>, <code>.so</code>, <code>.dylib</code>), shell/OS scripts (<code>.sh</code>, <code>.ps1</code>, <code>.bat</code>, <code>.cmd</code>), and database, key, or certificate files (<code>.db</code>, <code>.sqlite</code>, <code>.key</code>, <code>.pem</code>, <code>.p12</code>, <code>.pfx</code>).</li>
+                    <li><strong>Secret hygiene:</strong> Basic pattern screening against accidental literal API keys and private keys in uploaded bundles.</li>
+                    <li><strong>What runs is what was published:</strong> <code>launch.command</code> and <code>setup.command</code> must invoke a local <code>jbang &lt;file&gt;.java</code> (or <code>java</code>) entrypoint with no URLs. Dependencies in <code>//DEPS</code> must resolve from Maven Central at fixed versions (no <code>LATEST</code>, <code>RELEASE</code>, <code>SNAPSHOT</code>, ranges, or placeholders); alternative repositories (<code>//REPOS</code>), network URLs in <code>//SOURCES</code> or <code>//FILES</code>, JVM agents (<code>//JAVAAGENT</code>, <code>-javaagent</code>), and <code>@Grab</code> directives are rejected.</li>
+                    <li><strong>Immutable versions &amp; namespace protection:</strong> Every published <code>id@version</code> plugin or recipe commits to exact contents. Deleted versions and retired names cannot be republished with different bytes or claimed by another creator.</li>
                   </ul>
 
-                  <h2>2. Scope &amp; Limitations</h2>
+                  <h2>2. Client-Side Verification &amp; Isolation (MK8 1.0.2+)</h2>
+                  <ul>
+                    <li><strong>Dual enforcement:</strong> The MK8 / Kiwi client independently applies the same archive, file-type, and execution rules before unpacking packages to disk or running onboarding setup commands.</li>
+                    <li><strong>Transport &amp; checksum integrity:</strong> Package downloads connect directly to <code>mk8.tools</code> over HTTPS without following HTTP redirects and verify <code>SHA-256</code> against the catalog metadata and the <code>X-Checksum-Sha256</code> header before extraction.</li>
+                    <li><strong>Unambiguous capability resolution:</strong> When multiple published plugins offer a required capability, automatic dependency resolution refuses to pick one on your behalf and lists the candidates for explicit owner selection.</li>
+                    <li><strong>Local runtime containment:</strong> Keep MK8 updated to version <code>1.0.2</code> or newer. Each plugin runs in its own isolated OS process with local safety gates, vault/environment isolation, and explicit owner approvals.</li>
+                  </ul>
+
+                  <h2>3. Scope &amp; Limitations</h2>
                   <p>
-                    Automated checks do not replace manual code review. Always inspect plugin source code before running it,
-                    and rely on Kiwi's local isolation (<code>PluginInstallerTool</code> smoke gate and explicit owner approvals).
+                    Automated checks enforce bundle structure, integrity, and execution boundaries, but they do not replace manual code review
+                    and cannot audit arbitrary Java logic for malicious intent. Always inspect third-party plugin source code before running it.
                   </p>
 
-                  <h2>3. Reporting Issues or Malicious Plugins</h2>
+                  <h2>4. Reporting Issues or Malicious Plugins</h2>
                   <p>
                     To report a security issue or a malicious bundle, please open a report at
                     <a href="https://github.com/gazolla/mk8-tools/security" rel="noopener noreferrer">github.com/gazolla/mk8-tools/security</a>
                     or <a href="https://github.com/gazolla/mk8-tools/issues" rel="noopener noreferrer">GitHub Issues</a>.
+                    Confirmed malicious or compromised releases removed from the registry remain permanently retired so their version numbers cannot be reused.
                   </p>
                 </article>
                 """;
@@ -1427,31 +1443,41 @@ Output: %s</code></pre>
     private static String securityPt() {
         return """
                 <article>
-                  <h1>Segurança &amp; Divulgação Responsável</h1>
+                  <h1>Segurança, Cadeia de Suprimentos &amp; Divulgação Responsável</h1>
                   <p class="lead">
-                    Como o <strong>mk8.tools</strong> filtra pacotes enviados e como reportar plugins maliciosos ou vulnerabilidades.
+                    Como o <strong>mk8.tools</strong> e o cliente MK8 / Kiwi validam pacotes publicados e protegem instalações,
+                    e como reportar vulnerabilidades ou plugins maliciosos.
                   </p>
 
-                  <h2>1. Verificações Automáticas no Upload</h2>
+                  <h2>1. Regras Automáticas no Registro e nos Pacotes</h2>
                   <ul>
-                    <li>Limite de 5 MB comprimido, 20 MB descomprimido e até 200 arquivos (anti-Zip Bomb).</li>
-                    <li>Normalização de caminhos rejeitando traversal (<code>..</code>, caminhos absolutos, letras de drive).</li>
-                    <li>Bloqueio de arquivos ocultos (<code>.env</code>, <code>.git</code>) e binários/compilados (<code>.class</code>, <code>.jar</code>, <code>.db</code>, <code>.key</code>).</li>
-                    <li>Varredura básica contra vazamento acidental de chaves de API e chaves privadas literais.</li>
-                    <li>Cálculo de checksum SHA-256 (<code>X-Checksum-Sha256</code>) para verificação no download.</li>
+                    <li><strong>Proteção do arquivo <code>.zip</code>:</strong> Limite de 5 MB comprimido, 20 MB descomprimido, até 200 entradas (anti-Zip Bomb) e normalização estrita de caminhos rejeitando directory traversal (<code>..</code>, caminhos absolutos, letras de drive).</li>
+                    <li><strong>Tipos de arquivo bloqueados:</strong> Rejeita arquivos ocultos (<code>.env</code>, <code>.git</code>), binários compilados e bibliotecas nativas (<code>.class</code>, <code>.jar</code>, <code>.exe</code>, <code>.dll</code>, <code>.so</code>, <code>.dylib</code>), scripts de shell/SO (<code>.sh</code>, <code>.ps1</code>, <code>.bat</code>, <code>.cmd</code>) e arquivos de banco, chave ou certificado (<code>.db</code>, <code>.sqlite</code>, <code>.key</code>, <code>.pem</code>, <code>.p12</code>, <code>.pfx</code>).</li>
+                    <li><strong>Higiene de segredos:</strong> Varredura básica contra vazamento acidental de chaves de API e chaves privadas literais nos arquivos enviados.</li>
+                    <li><strong>O que roda é o que foi publicado:</strong> Comandos <code>launch.command</code> e <code>setup.command</code> só podem invocar um ponto de entrada local <code>jbang &lt;arquivo&gt;.java</code> (ou <code>java</code>) sem URLs. Dependências em <code>//DEPS</code> devem vir do Maven Central com versão fixa (sem <code>LATEST</code>, <code>RELEASE</code>, <code>SNAPSHOT</code>, faixas ou placeholders); repositórios alternativos (<code>//REPOS</code>), URLs em <code>//SOURCES</code> ou <code>//FILES</code>, agentes JVM (<code>//JAVAAGENT</code>, <code>-javaagent</code>) e diretivas <code>@Grab</code> são recusados.</li>
+                    <li><strong>Imutabilidade de versões &amp; proteção de nomes:</strong> Todo <code>id@version</code> publicado (plugin ou receita) representa bytes exatos. Versões removidas e nomes aposentados não podem ser republicados com outro conteúdo nem assumidos por outro autor.</li>
                   </ul>
 
-                  <h2>2. Escopo &amp; Limitações</h2>
+                  <h2>2. Verificação no Cliente &amp; Isolamento Local (MK8 1.0.2+)</h2>
+                  <ul>
+                    <li><strong>Validação dupla:</strong> O cliente MK8 / Kiwi aplica novamente, de forma independente, as mesmas regras de pacote, tipos de arquivo e execução antes de gravar no disco ou executar etapas de onboarding.</li>
+                    <li><strong>Integridade no transporte e checksum:</strong> Os downloads conectam diretamente ao <code>mk8.tools</code> via HTTPS sem seguir redirecionamentos HTTP e conferem o <code>SHA-256</code> contra o catálogo e o cabeçalho <code>X-Checksum-Sha256</code> antes da extração.</li>
+                    <li><strong>Resolução sem ambiguidade:</strong> Quando mais de um plugin no catálogo oferece a mesma capability, a resolução automática recusa escolher por conta própria e lista os candidatos para escolha explícita do dono.</li>
+                    <li><strong>Contenção local em execução:</strong> Mantenha o MK8 atualizado na versão <code>1.0.2</code> ou superior. Cada plugin roda em processo isolado do sistema operacional, com barreiras locais de validação, isolamento de segredos e aprovações explícitas do proprietário.</li>
+                  </ul>
+
+                  <h2>3. Escopo &amp; Limitações</h2>
                   <p>
-                    As verificações automáticas não substituem a revisão manual do código. Sempre inspecione o código-fonte de um
-                    plugin antes de executá-lo e utilize as barreiras locais do Kiwi (smoke gate do <code>PluginInstallerTool</code> e aprovação do dono).
+                    As verificações automáticas garantem estrutura, integridade e limites de carregamento, mas não substituem a revisão manual
+                    do código nem auditam intenções maliciosas em código Java legítimo. Sempre inspecione o código-fonte de plugins de terceiros antes de executá-los.
                   </p>
 
-                  <h2>3. Reportar Vulnerabilidades ou Plugins Maliciosos</h2>
+                  <h2>4. Reportar Vulnerabilidades ou Plugins Maliciosos</h2>
                   <p>
                     Para reportar uma falha de segurança ou um pacote malicioso, utilize
                     <a href="https://github.com/gazolla/mk8-tools/security" rel="noopener noreferrer">github.com/gazolla/mk8-tools/security</a>
                     ou <a href="https://github.com/gazolla/mk8-tools/issues" rel="noopener noreferrer">GitHub Issues</a>.
+                    Versões maliciosas ou comprometidas removidas do catálogo permanecem permanentemente aposentadas, impedindo qualquer reutilização do número de versão.
                   </p>
                 </article>
                 """;
@@ -1889,7 +1915,8 @@ mk8 apps</code></pre>
                   <ul>
                     <li>Every bundle must include a non-empty <code>README.md</code> (in English), rendered on the plugin detail page.</li>
                     <li>Maximum bundle size of <strong>5 MB</strong> per <code>.zip</code> (protected against Zip Slip and Zip Bombs).</li>
-                    <li>Hidden files, compiled binaries (<code>.class</code>, <code>.jar</code>, <code>.env</code>, <code>.key</code>, <code>.db</code>, <code>.sqlite</code>), and literal secrets are rejected.</li>
+                    <li>Hidden files, compiled/native binaries, shell/OS scripts, databases/keys, and literal secrets are rejected.</li>
+                    <li>What runs is what was published: <code>launch.command</code> / <code>setup.command</code> must run local <code>jbang &lt;file&gt;.java</code> (or <code>java</code>) with no URLs, fixed Maven Central <code>//DEPS</code> only, and no <code>//REPOS</code>, remote <code>//SOURCES</code>/<code>//FILES</code>, JVM agents, or <code>@Grab</code>. See <a href="/security">Security</a>.</li>
                     <li>Capabilities with <code>idempotent: true</code> and non-empty <code>secrets</code> must declare <code>cacheScope</code> (<code>"session"</code> or <code>"global"</code>).</li>
                   </ul>
 
@@ -2077,7 +2104,8 @@ mk8 apps</code></pre>
                   <ul>
                     <li>Todo pacote deve incluir um <code>README.md</code> não vazio (em inglês), exibido na página do plugin.</li>
                     <li>Limite máximo de <strong>5 MB</strong> por pacote <code>.zip</code> (proteção contra Zip Slip e Zip Bomb).</li>
-                    <li>Arquivos ocultos, binários/compilados (<code>.class</code>, <code>.jar</code>, <code>.env</code>, <code>.key</code>, <code>.db</code>, <code>.sqlite</code>) e segredos literais são rejeitados.</li>
+                    <li>Arquivos ocultos, binários/bibliotecas nativas, scripts de SO, bancos/chaves e segredos literais são rejeitados.</li>
+                    <li>O que roda é o que foi publicado: <code>launch.command</code> e <code>setup.command</code> devem executar apenas <code>jbang &lt;arquivo&gt;.java</code> (ou <code>java</code>) local sem URLs, com <code>//DEPS</code> fixos no Maven Central e sem <code>//REPOS</code>, URLs em <code>//SOURCES</code>/<code>//FILES</code>, agentes JVM ou <code>@Grab</code>. Veja <a href="/security?lang=pt">Segurança</a>.</li>
                     <li>Capabilities com <code>idempotent: true</code> e <code>secrets</code> não vazio exigem <code>cacheScope</code> (<code>"session"</code> ou <code>"global"</code>).</li>
                   </ul>
 
