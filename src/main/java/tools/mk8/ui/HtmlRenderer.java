@@ -64,6 +64,7 @@ public class HtmlRenderer {
                     <span>%s</span>
                   </div>
                   <h1>MK8 MicroKernel &amp; Kiwi</h1>
+                  <img class="hero-arch-diagram" src="/img/hero-architecture-3d.png" alt="MK8 two-layer 3D microkernel architecture: KIWI, SYSTEM, TOOLS, and AGENTS running over MK8 and isolated PLUGIN processes" width="1280" height="640">
                   <p class="lead">%s</p>
                   <div class="actions-row">
                     <a id="hero-install-cta" class="btn btn-primary" href="/install"

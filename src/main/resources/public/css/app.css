@@ -427,6 +427,14 @@ main {
   display: block;
 }
 
+.hero-arch-diagram {
+  display: block;
+  inline-size: min(100%, 54rem);
+  aspect-ratio: 2 / 1;
+  block-size: auto;
+  margin: 1.25rem auto 1.35rem;
+}
+
 .logo-icon {
   inline-size: 28px;
   block-size: 28px;

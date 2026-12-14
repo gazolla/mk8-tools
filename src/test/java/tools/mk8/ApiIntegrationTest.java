@@ -61,6 +61,7 @@ class ApiIntegrationTest {
                 assertTrue(html.contains("<html lang=\"en\">"));
                 assertTrue(html.contains("Explore plugins"));
                 assertTrue(html.contains("MK8 MicroKernel"));
+                assertTrue(html.contains("/img/hero-architecture-3d.png"));
                 assertTrue(html.contains("jbang mk8 new kiwi kiwi"));
                 assertTrue(html.contains("jbang mk8 onboard kiwi"));
                 assertFalse(html.contains("Layered Architecture"));
