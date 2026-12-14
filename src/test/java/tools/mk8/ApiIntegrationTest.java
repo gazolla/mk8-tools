@@ -73,6 +73,9 @@ class ApiIntegrationTest {
                 assertTrue(html.contains("<time datetime=\""));
                 assertFalse(html.contains("Catalog updated "));
                 assertFalse(html.contains("${maven.build.timestamp}"));
+                assertTrue(html.contains("Recipes &amp; On-the-Fly Customization"));
+                assertTrue(html.contains("Requirements, Current Limitations &amp; Active Evolution"));
+                assertTrue(html.contains("OPENROUTER_API_KEY") && html.contains("BRAVE_API_KEY"));
             }
             try (var res = client.get("/install")) {
                 assertEquals(200, res.code());
@@ -101,6 +104,8 @@ class ApiIntegrationTest {
                 assertTrue(html.contains("Explorar plugins"));
                 assertTrue(html.contains("Site atualizado em "));
                 assertTrue(html.contains("Atualizado em <time"));
+                assertTrue(html.contains("Receitas &amp; Customização On the Fly"));
+                assertTrue(html.contains("Requisitos, Limitações Atuais &amp; Evolução Constante"));
             }
             try (var res = client.get("/install.ps1")) {
                 assertEquals(200, res.code());
@@ -150,7 +155,17 @@ class ApiIntegrationTest {
                 assertTrue(html.contains("copy-prompt-btn"));
                 assertTrue(html.contains("ai-prompt"));
             }
-            assertEquals(200, client.get("/plugins").code());
+            try (var res = client.get("/plugins")) {
+                assertEquals(200, res.code());
+                String html = res.body().string();
+                assertTrue(html.contains("Browse tools, agents, and system plugins"));
+                assertTrue(html.contains("tool") && html.contains("agent") && html.contains("system"));
+                assertFalse(html.contains("Browse verified tools, agents, and system services"));
+            }
+            try (var res = client.get("/plugins?lang=pt")) {
+                assertEquals(200, res.code());
+                assertTrue(res.body().string().contains("Explore tools, agentes e serviços system"));
+            }
             assertEquals(200, client.get("/publish").code());
         });
     }
@@ -358,6 +373,14 @@ class ApiIntegrationTest {
             try (var res = client.request("/tokens", req -> req.header("Cookie", aliceCookie))) {
                 String html = res.body().string();
                 assertTrue(html.contains(ApiTokens.displayPrefix(token)) && !html.contains(token), "listed by prefix only");
+                assertTrue(html.contains("How to use your token"));
+                assertTrue(html.contains("MK8_TOOLS_TOKEN") && html.contains("POST /api/plugins")
+                        && html.contains("POST /api/recipes") && html.contains("GET /api/me"));
+            }
+            try (var res = client.request("/tokens?lang=pt", req -> req.header("Cookie", aliceCookie))) {
+                assertEquals(200, res.code());
+                String html = res.body().string();
+                assertTrue(html.contains("Como usar seu token") && html.contains("POST /api/recipes"));
             }
 
             // Publishing with the token: no cookie, no CSRF

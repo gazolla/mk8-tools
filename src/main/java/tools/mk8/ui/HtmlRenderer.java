@@ -164,6 +164,8 @@ jbang mk8 onboard kiwi --check</code></pre>
                     </div>
                   </div>
                 </section>
+
+                %s
                 """.formatted(
                 t(lang, "Structural Java 21+ microkernel &amp; application ecosystem", "Camada estrutural de microkernel Java 21+ e ecossistema de aplicações"),
                 t(lang,
@@ -194,10 +196,84 @@ jbang mk8 onboard kiwi --check</code></pre>
                 t(lang, "3. Configure Dependencies &amp; Onboarding", "3. Configurar Dependências &amp; Onboarding"),
                 t(lang,
                         "Set your LLM API key (e.g. <code>OPENROUTER_API_KEY</code>), plugin environment variables, Telegram bot token, encrypted Vault secrets in <code>~/.kiwi/</code>, and browser automation.",
-                        "Configure sua chave de LLM (ex: <code>OPENROUTER_API_KEY</code>), variáveis dos plugins, token do Telegram, segredos criptografados do Vault em <code>~/.kiwi/</code> e automação de navegador.")
+                        "Configure sua chave de LLM (ex: <code>OPENROUTER_API_KEY</code>), variáveis dos plugins, token do Telegram, segredos criptografados do Vault em <code>~/.kiwi/</code> e automação de navegador."),
+                homeOverviewSections(lang)
         );
 
         return layout("mk8.tools — MK8 & Kiwi Plugin Registry", "/", user, lang, body);
+    }
+
+    private static String homeOverviewSections(Lang lang) {
+        if (lang == Lang.PT) {
+            return """
+                    <section aria-labelledby="recipes-overview-heading" style="margin-block-end: 2rem;">
+                      <h2 id="recipes-overview-heading">Receitas &amp; Customização On the Fly</h2>
+                      <div class="card">
+                        <p>
+                          Uma <a href="/recipes">receita</a> é uma customização pronta e versionada de plugins do Kiwi e do MK8 — ela define quais
+                          agentes, ferramentas e serviços compõem uma aplicação. Você pode começar com a receita padrão (<code>kiwi</code>),
+                          escolher variações mais enxutas ou especializadas, ou montar e compartilhar a sua em um único comando.
+                        </p>
+                        <p style="margin-block-end: 0;">
+                          As receitas são apenas o ponto de partida: durante o uso, o Kiwi continua personalizável <strong>on the fly</strong>.
+                          Pela própria conversa ele busca e instala plugins do catálogo, conecta servidores MCP externos ou cria novas ferramentas
+                          e evolui plugins instalados — sempre com compilação, testes isolados e aprovação explícita do dono.
+                        </p>
+                      </div>
+                    </section>
+
+                    <section aria-labelledby="limitations-heading" style="margin-block-end: 1.5rem;">
+                      <h2 id="limitations-heading">Requisitos, Limitações Atuais &amp; Evolução Constante</h2>
+                      <div class="card">
+                        <p>
+                          Tanto o <strong>MK8</strong> quanto o <strong>Kiwi</strong> estão em evolução ativa e contínua — receitas padrão,
+                          plugins e interfaces recebem ajustes e melhorias frequentes. Antes de instalar, considere os requisitos atuais:
+                        </p>
+                        <ul style="margin-block-end: 0;">
+                          <li><strong>Chave de LLM obrigatória:</strong> A receita padrão do Kiwi usa OpenRouter (<code>OPENROUTER_API_KEY</code>) e exige chave válida com créditos. Outros provedores compatíveis ou Ollama local podem ser configurados por plugin.</li>
+                          <li><strong>Busca na web via Brave Search:</strong> A pesquisa web integrada (<code>tool-search</code>) depende da <code>BRAVE_API_KEY</code>. Sem ela, ferramentas locais, código, arquivos e workflows continuam funcionando normalmente.</li>
+                          <li><strong>Integrações opcionais pedem setup externo:</strong> Automação de navegador, PDFs e gráficos requerem Edge/Chrome ou Chromium no onboarding; canais como Telegram, Discord (em beta) e Gmail dependem de tokens de bot ou credenciais próprias.</li>
+                          <li><strong>Arquitetura multiprocesso e primeiro boot:</strong> Cada plugin roda em processo Java 21+ / JBang separado sobre Unix Domain Sockets. A primeira execução compila e baixa dependências Maven, e vários plugins simultâneos consomem mais RAM que um executável único.</li>
+                          <li><strong>Execução local com modelos remotos:</strong> Runtime, arquivos e rotinas rodam localmente na sua máquina, mas o raciocínio na configuração padrão exige internet e acesso aos provedores de LLM.</li>
+                        </ul>
+                      </div>
+                    </section>
+                    """;
+        }
+        return """
+                <section aria-labelledby="recipes-overview-heading" style="margin-block-end: 2rem;">
+                  <h2 id="recipes-overview-heading">Recipes &amp; On-the-Fly Customization</h2>
+                  <div class="card">
+                    <p>
+                      A <a href="/recipes">recipe</a> is a ready-made, versioned customization of Kiwi &amp; MK8 plugins—defining which
+                      agents, tools, and system services make up an application. You can start with the curated <code>kiwi</code> recipe,
+                      pick a leaner or specialized preset, or create and share your own in one command.
+                    </p>
+                    <p style="margin-block-end: 0;">
+                      Recipes are only the starting point: during use, Kiwi stays adaptable <strong>on the fly</strong>. Through
+                      conversation it can search and install plugins from the catalog, connect external MCP servers, or generate new tools
+                      and evolve existing ones—always backed by isolated builds, smoke/regression gates, and explicit owner approval.
+                    </p>
+                  </div>
+                </section>
+
+                <section aria-labelledby="limitations-heading" style="margin-block-end: 1.5rem;">
+                  <h2 id="limitations-heading">Requirements, Current Limitations &amp; Active Evolution</h2>
+                  <div class="card">
+                    <p>
+                      Both <strong>MK8</strong> and <strong>Kiwi</strong> are under active, continuous development—default recipes,
+                      plugins, and internal interfaces evolve frequently. Keep the current requirements and limits in mind before installing:
+                    </p>
+                    <ul style="margin-block-end: 0;">
+                      <li><strong>LLM API key required:</strong> Kiwi's default recipe uses OpenRouter (<code>OPENROUTER_API_KEY</code>) and requires an active key with credits. Other OpenAI-compatible providers or local Ollama can be configured per plugin.</li>
+                      <li><strong>Web search requires Brave Search:</strong> Built-in web search (<code>tool-search</code>) needs a <code>BRAVE_API_KEY</code>. Without it, local tools, code, files, and workflows still operate normally.</li>
+                      <li><strong>Optional integrations require external setup:</strong> Browser automation, PDFs, and charts require Edge/Chrome or Chromium during onboarding; channels such as Telegram, Discord (beta), and Gmail require your own bot tokens or OAuth credentials.</li>
+                      <li><strong>Multi-process runtime &amp; cold starts:</strong> Each plugin runs in its own Java 21+ / JBang OS process over Unix Domain Sockets. The first launch downloads and compiles Maven dependencies, and running many plugins uses more RAM than a single monolithic binary.</li>
+                      <li><strong>Local execution with remote models:</strong> Plugins, workspace state, and scheduled tasks run locally on your machine, while default reasoning requires internet access to remote LLM providers.</li>
+                    </ul>
+                  </div>
+                </section>
+                """;
     }
 
     public String renderInstall(SessionService.SessionUser user, Lang lang) {
@@ -334,9 +410,9 @@ jbang mk8 onboard kiwi --check</code></pre>
 
         String body = """
                 <div class="page-banner" style="justify-content: space-between;">
-                  <div style="display:flex; align-items:center; gap:1rem; flex-wrap:wrap;">
+                  <div style="display:flex; align-items:center; gap:1rem; flex: 1 1 22rem; min-width: 0;">
                     <img class="page-mascot" src="/img/kiwi-plugins.jpg" alt="Kiwi mascot with toolbox" width="80" height="80" loading="lazy">
-                    <div>
+                    <div style="flex: 1 1 16rem; min-width: 0;">
                       <h1>%s</h1>
                       <p class="lead" style="margin:0;">%s</p>
                     </div>
@@ -346,6 +422,7 @@ jbang mk8 onboard kiwi --check</code></pre>
                     <a class="btn btn-primary" href="/publish">%s</a>
                   </div>
                 </div>
+                <p class="hint" style="margin-block: -0.5rem 1.25rem;">%s</p>
                 <search>
                   <form class="filter-form" action="/plugins" method="GET">
                     <div class="field">
@@ -379,9 +456,12 @@ jbang mk8 onboard kiwi --check</code></pre>
                 %s
                 """.formatted(
                 t(lang, "Plugin Catalog", "Catálogo de Plugins"),
-                t(lang, "Browse verified tools, agents, and system services for MK8 &amp; Kiwi.", "Explore tools, agentes e serviços system para MK8 &amp; Kiwi."),
+                t(lang, "Browse tools, agents, and system plugins published for MK8 &amp; Kiwi.", "Explore tools, agentes e serviços system publicados para MK8 &amp; Kiwi."),
                 t(lang, "Create Plugin", "Criar Plugin"),
                 t(lang, "Publish Plugin", "Publicar Plugin"),
+                t(lang,
+                        "<code>tool</code> plugins deliver on-demand capabilities, <code>agent</code> plugins run LLM specialists, and <code>system</code> plugins provide channels and core services. Ask Kiwi to search or install any plugin in chat (SHA-256 verified), or combine presets via <a href=\"/recipes\">recipes</a>. All uploads pass automated <a href=\"/security\">security checks</a>; curated entries carry the <code>verified</code> badge.",
+                        "Plugins <code>tool</code> entregam ferramentas sob demanda, <code>agent</code> rodam especialistas com LLM e <code>system</code> fornecem serviços e canais. Peça ao Kiwi no chat para buscar ou instalar qualquer plugin (com conferência SHA-256), ou combine pacotes em <a href=\"/recipes\">receitas</a>. Todo envio passa pelas <a href=\"/security?lang=pt\">checagens automáticas</a>; pacotes auditados exibem o selo <code>verified</code>."),
                 t(lang, "Search", "Buscar"),
                 q,
                 t(lang, "id, description, capability...", "id, descrição, capability..."),
@@ -612,20 +692,56 @@ Output: %s</code></pre>
                   </form>
                   <h2>%s</h2>
                   %s
-                  <p class="hint">%s</p>
+                  %s
                 </article>
                 """.formatted(
                 t(lang, "Publishing tokens", "Tokens de publicação"),
-                t(lang, "A token lets a script or an MK8 application (for example Kiwi) publish plugins using your own GitHub account, without your browser session. Only its fingerprint is stored here.",
-                        "Um token permite que um script ou uma aplicação MK8 (por exemplo, o Kiwi) publique plugins com a sua própria conta do GitHub, sem a sessão do navegador. Aqui fica guardada só a impressão digital dele."),
+                t(lang, "A token lets a script or an MK8 application (for example Kiwi) publish plugins and recipes using your own GitHub account, without your browser session. Only its SHA-256 fingerprint is stored here.",
+                        "Um token permite que um script ou uma aplicação MK8 (por exemplo, o Kiwi) publique plugins e receitas com a sua própria conta do GitHub, sem a sessão do navegador. Aqui fica guardada apenas a impressão digital SHA-256 dele."),
                 error, created, esc(csrfToken),
                 t(lang, "Name (where it will be used)", "Nome (onde ele será usado)"),
                 t(lang, "Create token", "Criar token"),
                 t(lang, "Your tokens", "Seus tokens"),
                 list,
-                t(lang, "Revoke a token you no longer use or that may have leaked: it stops working at once. Use: <code>Authorization: Bearer mk8_…</code> on <code>POST /api/plugins</code>.",
-                        "Revogue um token que você não usa mais ou que pode ter vazado: ele para de funcionar na hora. Uso: <code>Authorization: Bearer mk8_…</code> em <code>POST /api/plugins</code>."));
+                tokenUsageGuide(lang));
         return layout(t(lang, "Tokens — mk8.tools", "Tokens — mk8.tools"), "/tokens", user, lang, body);
+    }
+
+    private static String tokenUsageGuide(Lang lang) {
+        if (lang == Lang.PT) {
+            return """
+                    <section class="card" aria-labelledby="token-usage-heading" style="margin-block-start: 1.5rem;">
+                      <h2 id="token-usage-heading">Como usar seu token</h2>
+                      <ol>
+                        <li><strong>Diretamente no Kiwi (<code>MK8_TOOLS_TOKEN</code>):</strong> ao pedir para o Kiwi publicar um plugin criado ou alterado (<code>tool.registry.publish</code>), informe o token quando ele solicitar <code>MK8_TOOLS_TOKEN</code> — ele será salvo no Vault criptografado local.</li>
+                        <li><strong>Via terminal, scripts ou CI/CD (<code>Authorization: Bearer</code>):</strong> envie o token no cabeçalho <code>Authorization</code> para publicar plugins (<code>POST /api/plugins</code>), publicar receitas (<code>POST /api/recipes</code>) ou verificar a conta associada (<code>GET /api/me</code>):</li>
+                      </ol>
+                      <pre><code>curl -fsS -X POST https://mk8.tools/api/plugins \\
+                      -H "Authorization: Bearer $MK8_TOOLS_TOKEN" \\
+                      -F "bundle=@meu-plugin-1.0.0.zip"</code></pre>
+                      <p class="hint" style="margin-block-end: 0;">
+                        Cada token é exibido <strong>apenas uma vez</strong> na criação, publica sob a sua autoria no GitHub e para de funcionar imediatamente se revogado acima.
+                        Crie um token separado por máquina ou pipeline e nunca salve tokens dentro de código-fonte ou arquivos <code>.zip</code>.
+                      </p>
+                    </section>
+                    """;
+        }
+        return """
+                <section class="card" aria-labelledby="token-usage-heading" style="margin-block-start: 1.5rem;">
+                  <h2 id="token-usage-heading">How to use your token</h2>
+                  <ol>
+                    <li><strong>Inside Kiwi (<code>MK8_TOOLS_TOKEN</code>):</strong> when asking Kiwi to publish a plugin (<code>tool.registry.publish</code>), paste your token when prompted for <code>MK8_TOOLS_TOKEN</code> (or set it during onboarding); Kiwi stores it in your encrypted local Vault.</li>
+                    <li><strong>From CLI, scripts, or CI/CD (<code>Authorization: Bearer</code>):</strong> pass your token in the <code>Authorization</code> header to publish plugins (<code>POST /api/plugins</code>), publish recipes (<code>POST /api/recipes</code>), or verify token ownership (<code>GET /api/me</code>):</li>
+                  </ol>
+                  <pre><code>curl -fsS -X POST https://mk8.tools/api/plugins \\
+                  -H "Authorization: Bearer $MK8_TOOLS_TOKEN" \\
+                  -F "bundle=@my-plugin-1.0.0.zip"</code></pre>
+                  <p class="hint" style="margin-block-end: 0;">
+                    Each token is shown <strong>only once</strong> at creation, publishes under your GitHub account, and stops working immediately when revoked above.
+                    Create a separate token per machine or workflow, and never embed tokens inside source files or <code>.zip</code> bundles.
+                  </p>
+                </section>
+                """;
     }
 
     public String renderPublish(SessionService.SessionUser user, String csrfToken, String errorMessage, boolean oauthConfigured, Lang lang) {
@@ -739,11 +855,12 @@ Output: %s</code></pre>
         String body = """
                 <div class="page-banner">
                   <img class="page-mascot" src="/img/kiwi-recipes.jpg" alt="Kiwi chef mascot mixing a recipe" width="80" height="80" loading="lazy">
-                  <div>
+                  <div style="flex: 1 1 20rem; min-width: 0;">
                     <h1>%s</h1>
                     <p class="lead" style="margin:0;">%s</p>
                   </div>
                 </div>
+                <p class="hint" style="margin-block: -0.5rem 1.25rem;">%s</p>
                 <search>
                   <form class="filter-form" action="/recipes" method="GET">
                     <div class="field">
@@ -757,8 +874,10 @@ Output: %s</code></pre>
                 %s
                 """.formatted(
                 t(lang, "Recipes", "Receitas"),
-                t(lang, "What an MK8 application is made of: which plugins, at which versions. Build one with <code>jbang mk8 new &lt;recipe&gt; &lt;name&gt;</code>.",
-                        "Do que uma aplicação MK8 é feita: quais plugins, em quais versões. Monte uma com <code>jbang mk8 new &lt;receita&gt; &lt;nome&gt;</code>."),
+                t(lang, "Pre-built Kiwi &amp; MK8 customizations: versioned sets of agents, tools, and system plugins assembled in one command (<code>jbang mk8 new &lt;recipe&gt; &lt;name&gt;</code>).",
+                        "Customizações prontas do Kiwi e de aplicações MK8: conjuntos versionados de agentes, ferramentas e serviços montados em um comando (<code>jbang mk8 new &lt;receita&gt; &lt;nome&gt;</code>)."),
+                t(lang, "After install, any recipe remains flexible <strong>on the fly</strong> — Kiwi can search and install plugins from the <a href=\"/plugins\">catalog</a>, connect MCP servers, or create and adjust tools during use with isolated tests and owner approval.",
+                        "Depois de instalada, a receita não trava a instância: durante o uso, o Kiwi continua personalizável <strong>on the fly</strong> — instalando plugins do <a href=\"/plugins\">catálogo</a>, conectando servidores MCP ou criando e ajustando ferramentas com testes isolados e aprovação do dono."),
                 t(lang, "Search", "Buscar"),
                 esc(query == null ? "" : query),
                 t(lang, "name, description...", "nome, descrição..."),

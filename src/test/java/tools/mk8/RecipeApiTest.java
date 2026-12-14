@@ -121,6 +121,12 @@ class RecipeApiTest {
                 String html = res.body().string();
                 assertTrue(html.contains("/recipes/mini") && html.contains("A test application"));
                 assertTrue(html.contains("Updated <time datetime=\""));
+                assertTrue(html.contains("Pre-built Kiwi &amp; MK8 customizations") && html.contains("on the fly"));
+            }
+            try (var res = client.get("/recipes?lang=pt")) {
+                assertEquals(200, res.code());
+                String html = res.body().string();
+                assertTrue(html.contains("Customizações prontas do Kiwi") && html.contains("on the fly"));
             }
             try (var res = client.get("/recipes/mini?version=1.0.0")) {
                 assertEquals(200, res.code());
