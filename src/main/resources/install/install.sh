@@ -25,7 +25,9 @@ echo "Installing MK8 & Kiwi..."
 # -- Prerequisites: Java 21+, git, JBang ---------------------------------------
 java_major() {
   command -v java >/dev/null 2>&1 || { echo 0; return; }
-  java -version 2>&1 | head -n 1 | sed -E 's/.*version "(1\.)?([0-9]+).*/\2/;t;s/.*/0/'
+  # No sed branch ('t'): macOS's sed reads what follows it as a label name.
+  v="$(java -version 2>&1 | head -n 1 | sed -n -E 's/.*version "(1\.)?([0-9]+).*/\2/p')"
+  echo "${v:-0}"
 }
 [ "$(java_major)" -ge 21 ] 2>/dev/null \
   || fail "Java 21+ is required: install it from https://adoptium.net/ (or your package manager) and run this again."
@@ -111,5 +113,6 @@ echo "  mk8 onboard kiwi   keys and setup again    mk8 apps / mk8 recipes / mk8 
 echo "Run this installer again to update MK8."
 case ":$PATH:" in
   *":$BIN_DIR:"*) ;;
-  *) [ -n "${MK8_NO_PATH:-}" ] || echo "Add $BIN_DIR to your PATH (e.g. in ~/.bashrc: export PATH=\"$BIN_DIR:\$PATH\")." ;;
+  *) case "${SHELL:-}" in */zsh) RC="~/.zshrc" ;; *) RC="~/.bashrc" ;; esac   # zsh: macOS's default shell
+     [ -n "${MK8_NO_PATH:-}" ] || echo "Add $BIN_DIR to your PATH (e.g. in $RC: export PATH=\"$BIN_DIR:\$PATH\")." ;;
 esac
