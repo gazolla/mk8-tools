@@ -9,12 +9,14 @@ import tools.mk8.service.SessionService;
 
 import java.io.InputStream;
 import java.security.MessageDigest;
+import java.time.Instant;
 import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.Properties;
 import java.util.concurrent.ConcurrentHashMap;
-import java.time.format.DateTimeFormatter;
 
 /**
  * Server-side HTML renderer with strict XSS escaping, English default, and Portuguese toggle.
@@ -30,7 +32,62 @@ public class HtmlRenderer {
     }
 
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd").withZone(ZoneOffset.UTC);
+    private static final DateTimeFormatter PT_DATE_FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy").withZone(ZoneOffset.UTC);
+    private static final DateTimeFormatter EN_DATETIME_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm 'UTC'").withZone(ZoneOffset.UTC);
+    private static final DateTimeFormatter PT_DATETIME_FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm 'UTC'").withZone(ZoneOffset.UTC);
+    private static final Instant BOOT_TIME = Instant.now();
+    private static final Instant SITE_UPDATED_AT = loadBuildTimestamp();
     private static final Map<String, String> ASSET_HASHES = new ConcurrentHashMap<>();
+
+    private static Instant loadBuildTimestamp() {
+        try (InputStream in = HtmlRenderer.class.getResourceAsStream("/build.properties")) {
+            if (in != null) {
+                Properties props = new Properties();
+                props.load(in);
+                String raw = props.getProperty("build.timestamp", "").trim();
+                if (!raw.isEmpty() && !raw.startsWith("${")) {
+                    return Instant.parse(raw);
+                }
+            }
+        } catch (Exception ignored) {
+            // Fall back to process startup timestamp when running unfiltered.
+        }
+        return BOOT_TIME;
+    }
+
+    /** Timestamp of the deployed build (or startup fallback in dev). */
+    public static Instant siteUpdatedAt() {
+        return SITE_UPDATED_AT;
+    }
+
+    private static String timeTag(Instant ts, Lang lang, boolean withTime) {
+        if (ts == null) return "";
+        DateTimeFormatter fmt = withTime
+                ? (lang == Lang.PT ? PT_DATETIME_FMT : EN_DATETIME_FMT)
+                : (lang == Lang.PT ? PT_DATE_FMT : DATE_FMT);
+        String fallback = fmt.format(ts);
+        return "<time datetime=\"" + esc(ts.toString()) + "\" title=\"" + esc(fallback) + "\" data-local-time=\""
+                + (withTime ? "datetime" : "date") + "\">" + esc(fallback) + "</time>";
+    }
+
+    private static String formatHomeUpdatedMeta(Instant siteUpdated, Instant catalogUpdated, Lang lang) {
+        String sitePart = t(lang, "Site updated ", "Site atualizado em ") + timeTag(siteUpdated, lang, true);
+        if (catalogUpdated == null) {
+            return sitePart;
+        }
+        return sitePart + " &middot; " + t(lang, "Catalog updated ", "Catálogo atualizado em ") + timeTag(catalogUpdated, lang, true);
+    }
+
+    private static String installMetaHtml(Lang lang) {
+        String psHash = esc(assetHash("/install/install.ps1"));
+        String shHash = esc(assetHash("/install/install.sh"));
+        String title = t(lang, "SHA-256 prefix", "Prefixo SHA-256");
+        return "<p class=\"hint\" style=\"margin-block: 0.9rem 0;\">"
+                + t(lang, "Installers updated ", "Instaladores atualizados em ") + timeTag(SITE_UPDATED_AT, lang, true)
+                + " &middot; <code>install.ps1</code> (<code title=\"" + title + "\">" + psHash + "</code>)"
+                + " &middot; <code>install.sh</code> (<code title=\"" + title + "\">" + shHash + "</code>)"
+                + "</p>";
+    }
 
     /** Short content hash of a classpath static asset so CDN/browser caches bust automatically on deploy. */
     public static String assetHash(String resourcePath) {
@@ -57,6 +114,10 @@ public class HtmlRenderer {
     }
 
     public String renderHome(PluginPage recent, SessionService.SessionUser user, Lang lang) {
+        return renderHome(recent, null, user, lang);
+    }
+
+    public String renderHome(PluginPage recent, Instant latestCatalogUpdate, SessionService.SessionUser user, Lang lang) {
         String body = """
                 <section class="hero">
                   <img class="hero-mascot" src="/img/kiwi-hero.jpg" alt="Kiwi mascot" width="96" height="96">
@@ -76,6 +137,7 @@ public class HtmlRenderer {
                     <span id="hero-os-hint" data-win-hint="%s" data-unix-hint="%s">%s</span>
                     &middot; <a href="/install">%s</a>
                   </p>
+                  <p class="hero-meta hero-updated">%s</p>
                 </section>
 
                 <section aria-labelledby="quickstart-heading" style="margin-block-end: 2rem;">
@@ -116,6 +178,7 @@ jbang mk8 onboard kiwi --check</code></pre>
                 t(lang, "macOS / Linux (JDK 21+ &amp; JBang)", "macOS / Linux (JDK 21+ &amp; JBang)"),
                 t(lang, "Windows, macOS &amp; Linux (JDK 21+ &amp; JBang)", "Windows, macOS &amp; Linux (JDK 21+ &amp; JBang)"),
                 t(lang, "Install guide &amp; downloads", "Guia de instalação e downloads"),
+                formatHomeUpdatedMeta(SITE_UPDATED_AT, latestCatalogUpdate, lang),
                 t(lang, "Step-by-Step Installation", "Instalação Passo a Passo"),
                 t(lang,
                         "Requires JDK 21+ and JBang. Clone MK8, assemble Kiwi from its recipe, and configure dependencies via onboarding.",
@@ -138,7 +201,7 @@ jbang mk8 onboard kiwi --check</code></pre>
     }
 
     public String renderInstall(SessionService.SessionUser user, Lang lang) {
-        String body = lang == Lang.PT ? installPt() : installEn();
+        String body = (lang == Lang.PT ? installPt() : installEn()).replace("__MK8_INSTALL_META__", installMetaHtml(lang));
         return layout(t(lang, "Install & Quickstart — mk8.tools", "Instalação & Quickstart — mk8.tools"), "/install", user, lang, body);
     }
 
@@ -264,7 +327,7 @@ jbang mk8 onboard kiwi --check</code></pre>
         } else {
             listHtml.append("<div class=\"grid\">");
             for (PluginSummary p : page.items()) {
-                listHtml.append(renderPluginCard(p));
+                listHtml.append(renderPluginCard(p, lang));
             }
             listHtml.append("</div>");
         }
@@ -389,7 +452,7 @@ Output: %s</code></pre>
                     </tr>
                     """.formatted(
                     esc(d.id()), esc(ver.version()), esc(ver.version()),
-                    sizeLabel, ver.sizeBytes(), esc(ver.sha256()), pubLabel, DATE_FMT.format(ver.createdAt())
+                    sizeLabel, ver.sizeBytes(), esc(ver.sha256()), pubLabel, timeTag(ver.createdAt(), lang, false)
             ));
         }
 
@@ -424,6 +487,7 @@ Output: %s</code></pre>
                         <a href="%s" rel="noopener noreferrer">@%s</a>
                       </span>
                       <span>%d downloads</span>
+                      <span>%s %s</span>
                       <span>SHA-256: <code>%s</code></span>
                     </div>
                     %s
@@ -475,6 +539,8 @@ Output: %s</code></pre>
                 esc(safeHref(d.author().profileUrl())),
                 esc(d.author().username()),
                 d.downloads(),
+                t(lang, "Published", "Publicado em"),
+                timeTag(v.createdAt(), lang, true),
                 esc(v.sha256()),
                 derivedFromLine(v.manifest().get("derivedFrom"), lang),
                 downloadPath, t(lang, "Download .zip", "Baixar .zip"), esc(v.version()),
@@ -660,11 +726,13 @@ Output: %s</code></pre>
                             <span class="author-chip">%s<span>@%s</span></span>
                             <span>%d %s</span>
                             <span>%d downloads</span>
+                            <span>%s %s</span>
                           </div>
                         </article>
                         """.formatted(esc(r.name()), esc(r.name()), esc(r.latestVersion()), esc(r.description()),
                         avatarImg(r.author().avatarUrl(), r.author().username()), esc(r.author().username()),
-                        r.plugins().size(), t(lang, "plugins", "plugins"), r.downloads()));
+                        r.plugins().size(), t(lang, "plugins", "plugins"), r.downloads(),
+                        t(lang, "Updated", "Atualizado em"), timeTag(r.updatedAt(), lang, false)));
             }
             list.append("</div>");
         }
@@ -715,7 +783,7 @@ Output: %s</code></pre>
         StringBuilder versions = new StringBuilder();
         for (RecipeVersionInfo v : d.versions()) {
             versions.append("<tr><th><a href=\"/recipes/").append(esc(d.name())).append("?version=").append(esc(v.version()))
-                    .append("\"><code>").append(esc(v.version())).append("</code></a></th><td>").append(DATE_FMT.format(v.createdAt())).append("</td></tr>");
+                    .append("\"><code>").append(esc(v.version())).append("</code></a></th><td>").append(timeTag(v.createdAt(), lang, false)).append("</td></tr>");
         }
         String platform = r.has("platform") ? "<span class=\"badge\">MK8 " + esc(r.path("platform").asText()) + "</span>" : "";
         String body = """
@@ -730,6 +798,7 @@ Output: %s</code></pre>
                       <span class="author-chip">%s<a href="%s" rel="noopener noreferrer">@%s</a></span>
                       %s
                       <span>%d downloads</span>
+                      <span>%s %s</span>
                     </div>
                   </div>
                   <section style="margin-block: 1.5rem;">
@@ -750,6 +819,7 @@ Output: %s</code></pre>
                 esc(d.name()), esc(d.version().version()), esc(d.description()),
                 avatarImg(d.author().avatarUrl(), d.author().username()), esc(safeHref(d.author().profileUrl())), esc(d.author().username()),
                 platform, d.downloads(),
+                t(lang, "Published", "Publicado em"), timeTag(d.version().createdAt(), lang, true),
                 t(lang, "Build it", "Monte"),
                 esc(d.name()), t(lang, "my-app", "meu-app"),
                 t(lang, "The recipe as JSON:", "A receita em JSON:"),
@@ -791,7 +861,7 @@ Output: %s</code></pre>
         return layout(t(lang, "Not found — mk8.tools", "Não encontrado — mk8.tools"), "/plugins", user, lang, body);
     }
 
-    private String renderPluginCard(PluginSummary p) {
+    private String renderPluginCard(PluginSummary p, Lang lang) {
         StringBuilder tagsHtml = new StringBuilder();
         for (String t : p.tags()) {
             tagsHtml.append("<span class=\"badge\">").append(esc(t)).append("</span> ");
@@ -810,6 +880,7 @@ Output: %s</code></pre>
                       <span>@%s</span>
                     </span>
                     <span>%d downloads</span>
+                    <span>%s %s</span>
                   </div>
                 </article>
                 """.formatted(
@@ -819,7 +890,9 @@ Output: %s</code></pre>
                 tagsHtml.toString(),
                 avatarImg(p.author().avatarUrl(), p.author().username()),
                 esc(p.author().username()),
-                p.downloads()
+                p.downloads(),
+                t(lang, "Updated", "Atualizado em"),
+                timeTag(p.updatedAt(), lang, false)
         );
     }
 
@@ -914,7 +987,8 @@ Output: %s</code></pre>
                 t(lang, "Toggle light/dark theme", "Alternar tema claro/escuro"),
                 t(lang, "Toggle theme", "Alternar tema"),
                 mainContent,
-                t(lang, "mk8.tools — Official Plugin Registry for MK8 &amp; Kiwi", "mk8.tools — Plugin Registry oficial do ecossistema MK8 &amp; Kiwi"),
+                t(lang, "mk8.tools — Official Plugin Registry for MK8 &amp; Kiwi", "mk8.tools — Plugin Registry oficial do ecossistema MK8 &amp; Kiwi")
+                        + " &middot; " + t(lang, "Updated ", "Atualizado em ") + timeTag(SITE_UPDATED_AT, lang, true),
                 t(lang, "Architecture", "Arquitetura"),
                 t(lang, "Terms", "Termos"),
                 t(lang, "Privacy", "Privacidade"),
@@ -1537,6 +1611,7 @@ jbang mk8 new kiwi kiwi
 jbang mk8 start kiwi</code></pre>
                     </div>
                     <span id="copy-install-status" class="visually-hidden" aria-live="polite"></span>
+                    __MK8_INSTALL_META__
                   </section>
 
                   <h2>3. What the Installer Does</h2>
@@ -1665,6 +1740,7 @@ jbang mk8 new kiwi kiwi
 jbang mk8 start kiwi</code></pre>
                     </div>
                     <span id="copy-install-status" class="visually-hidden" aria-live="polite"></span>
+                    __MK8_INSTALL_META__
                   </section>
 
                   <h2>3. O que o instalador faz</h2>

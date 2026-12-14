@@ -67,6 +67,12 @@ class ApiIntegrationTest {
                 assertFalse(html.contains("Layered Architecture"));
                 assertFalse(html.contains("Recent Publications"));
                 assertFalse(html.contains("__MK8_NONCE__"));
+                assertTrue(html.contains("hero-updated"));
+                assertTrue(html.contains("Site updated "));
+                assertTrue(html.contains("data-local-time=\"datetime\""));
+                assertTrue(html.contains("<time datetime=\""));
+                assertFalse(html.contains("Catalog updated "));
+                assertFalse(html.contains("${maven.build.timestamp}"));
             }
             try (var res = client.get("/install")) {
                 assertEquals(200, res.code());
@@ -74,7 +80,15 @@ class ApiIntegrationTest {
                 assertTrue(html.contains("install.ps1"));
                 assertTrue(html.contains("jbang mk8 onboard kiwi"));
                 assertTrue(html.contains("~/.mk8/platform") && html.contains("Manual (git)"));
+                assertTrue(html.contains("Installers updated "));
+                assertFalse(html.contains("__MK8_INSTALL_META__"));
                 assertFalse(html.contains("projects/Kiwi/Start.java") || html.contains("mk8-kiwi.zip"));
+            }
+            try (var res = client.get("/install?lang=pt")) {
+                assertEquals(200, res.code());
+                String html = res.body().string();
+                assertTrue(html.contains("Instaladores atualizados em "));
+                assertFalse(html.contains("__MK8_INSTALL_META__"));
             }
             try (var res = client.get("/download/mk8-kiwi.zip")) {           // the old archive link: the installers
                 assertEquals(200, res.code());
@@ -85,6 +99,8 @@ class ApiIntegrationTest {
                 String html = res.body().string();
                 assertTrue(html.contains("<html lang=\"pt-BR\">"));
                 assertTrue(html.contains("Explorar plugins"));
+                assertTrue(html.contains("Site atualizado em "));
+                assertTrue(html.contains("Atualizado em <time"));
             }
             try (var res = client.get("/install.ps1")) {
                 assertEquals(200, res.code());
@@ -258,11 +274,32 @@ class ApiIntegrationTest {
                 assertEquals(1, json.get("totalDownloads").asLong());
             }
 
-            // Detail HTML page escapes raw <script> in README
+            // Detail HTML page escapes raw <script> in README and renders timestamps
             try (var res = client.get("/plugins/weather-tool")) {
                 assertEquals(200, res.code());
                 String html = res.body().string();
                 assertFalse(html.contains("<script>alert(1)</script>"));
+                assertTrue(html.contains("Published <time datetime=\""));
+            }
+
+            try (var res = client.get("/plugins")) {
+                assertEquals(200, res.code());
+                String html = res.body().string();
+                assertTrue(html.contains("Updated <time datetime=\""));
+            }
+
+            try (var res = client.get("/")) {
+                assertEquals(200, res.code());
+                String html = res.body().string();
+                assertTrue(html.contains("Site updated "));
+                assertTrue(html.contains("Catalog updated <time datetime=\""));
+            }
+
+            try (var res = client.get("/?lang=pt")) {
+                assertEquals(200, res.code());
+                String html = res.body().string();
+                assertTrue(html.contains("Site atualizado em "));
+                assertTrue(html.contains("Catálogo atualizado em <time datetime=\""));
             }
         });
     }

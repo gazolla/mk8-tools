@@ -173,3 +173,26 @@ if (!Object.hasOwn(HTMLElement.prototype, "popover")) {
     osHint.textContent = isWin ? osHint.dataset.winHint : osHint.dataset.unixHint;
   }
 })();
+
+// Convert UTC <time data-local-time> timestamps into the visitor's local timezone
+(function initLocalTimes() {
+  const nodes = document.querySelectorAll("time[datetime][data-local-time]");
+  if (nodes.length === 0 || typeof Intl === "undefined") return;
+
+  const lang = document.documentElement.lang || undefined;
+  const dateFmt = new Intl.DateTimeFormat(lang, { dateStyle: "medium" });
+  const dateTimeFmt = new Intl.DateTimeFormat(lang, {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZoneName: "short"
+  });
+
+  nodes.forEach((el) => {
+    const raw = el.getAttribute("datetime");
+    const parsed = raw ? new Date(raw) : null;
+    if (!parsed || Number.isNaN(parsed.getTime())) return;
+    el.textContent = el.dataset.localTime === "date"
+      ? dateFmt.format(parsed)
+      : dateTimeFmt.format(parsed);
+  });
+})();

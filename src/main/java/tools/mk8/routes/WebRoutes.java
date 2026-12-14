@@ -25,6 +25,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.Optional;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -170,8 +171,19 @@ public class WebRoutes {
 
     private void home(Context ctx) {
         PluginPage recent = pluginService.search(PluginFilter.normalized(null, null, null, null, "recent", 1, 6));
+        Instant latestPlugin = recent.items().stream().map(PluginSummary::updatedAt)
+                .filter(java.util.Objects::nonNull).max(Comparator.naturalOrder()).orElse(null);
+        Instant latestRecipe = recipeService.search(null).stream().map(RecipeSummary::updatedAt)
+                .filter(java.util.Objects::nonNull).max(Comparator.naturalOrder()).orElse(null);
+        Instant latestCatalog = latestCatalogTimestamp(latestPlugin, latestRecipe);
         SessionService.SessionUser user = authRoutes.currentUser(ctx).orElse(null);
-        sendHtml(ctx, user, renderer.renderHome(recent, user, resolveLang(ctx)));
+        sendHtml(ctx, user, renderer.renderHome(recent, latestCatalog, user, resolveLang(ctx)));
+    }
+
+    private static Instant latestCatalogTimestamp(Instant a, Instant b) {
+        if (a == null) return b;
+        if (b == null) return a;
+        return a.isAfter(b) ? a : b;
     }
 
     private void installPage(Context ctx) {

@@ -509,6 +509,16 @@ main {
   text-underline-offset: 3px;
 }
 
+.hero-updated {
+  margin-block-start: 0.4rem;
+  font-size: 0.8125rem;
+  opacity: 0.9;
+}
+
+time[data-local-time] {
+  font-variant-numeric: tabular-nums;
+}
+
 .install-box {
   background: var(--surface);
   border: 1px solid var(--border);

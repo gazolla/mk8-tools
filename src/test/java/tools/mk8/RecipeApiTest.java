@@ -120,15 +120,21 @@ class RecipeApiTest {
                 assertEquals(200, res.code());
                 String html = res.body().string();
                 assertTrue(html.contains("/recipes/mini") && html.contains("A test application"));
+                assertTrue(html.contains("Updated <time datetime=\""));
             }
             try (var res = client.get("/recipes/mini?version=1.0.0")) {
                 assertEquals(200, res.code());
                 String html = res.body().string();
                 assertTrue(html.contains("jbang mk8 new mini"));
                 assertTrue(html.contains("/plugins/helper?version=1.0.0") && html.contains("front door"));
+                assertTrue(html.contains("Published <time datetime=\""));
             }
             assertEquals(404, client.get("/recipes/nope").code());
-            try (var res = client.get("/")) { assertTrue(res.body().string().contains("href=\"/recipes\""), "in the menu"); }
+            try (var res = client.get("/")) {
+                String html = res.body().string();
+                assertTrue(html.contains("href=\"/recipes\""), "in the menu");
+                assertTrue(html.contains("Catalog updated <time datetime=\""));
+            }
         });
     }
 
