@@ -199,6 +199,22 @@ class AdminTest {
                 assertEquals(200, res.code());
             }
 
+            // A published recipe version never changes: an edit that rewrites its JSON is refused
+            Request rewriteRecipe = new Request.Builder()
+                    .url(base + "/api/admin/recipes/demo-app")
+                    .header("Authorization", auth)
+                    .put(RequestBody.create(mapper.writeValueAsString(Map.of(
+                            "authorId", aliceId,
+                            "description", "Updated recipe desc",
+                            "recipe", Map.of("recipe", "demo-app", "version", "1.0.0", "description", "Demo app recipe",
+                                    "platform", ">=1.0.0", "plugins", new String[]{"evil-tool@6.6.6"})
+                    )), jsonType))
+                    .build();
+            try (var res = http.newCall(rewriteRecipe).execute()) {
+                assertEquals(400, res.code());
+                assertTrue(res.body().string().contains("never changes"));
+            }
+
             // 4. Tokens CRUD
             Request createToken = new Request.Builder()
                     .url(base + "/api/admin/tokens")

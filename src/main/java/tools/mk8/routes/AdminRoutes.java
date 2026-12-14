@@ -388,6 +388,7 @@ public class AdminRoutes {
             String jsonRaw = requireNonBlank(ctx.formParam("recipeJson"), "recipeJson");
             JsonNode json = mapper.readTree(jsonRaw);
             List<String> plugins = jsonList(json.get("plugins"));
+            requireSameRecipe(name, json);
             if (!repository.updateRecipeAdmin(name, authorId, description, plugins, json)) {
                 redirectError(ctx, "recipes", "Recipe not found.");
                 return;
@@ -640,6 +641,7 @@ public class AdminRoutes {
                 return;
             }
             List<String> plugins = recipeNode != null ? jsonList(recipeNode.get("plugins")) : jsonList(body.get("plugins"));
+            requireSameRecipe(name, recipeNode);
             if (!repository.updateRecipeAdmin(name, authorId, description, plugins, recipeNode)) {
                 ctx.status(404).json(Map.of("error", "Recipe not found"));
                 return;
@@ -828,6 +830,19 @@ public class AdminRoutes {
                 .map(String::trim)
                 .filter(s -> !s.isBlank())
                 .toList();
+    }
+
+    /**
+     * A published recipe version never changes: whoever installed kiwi@1.0.0 and whoever installs it
+     * next must get the same plugins. An edit keeps the version's JSON; a change is a new version.
+     */
+    private void requireSameRecipe(String name, JsonNode json) {
+        if (json == null) return;
+        repository.findRecipe(name, null).ifPresent(d -> {
+            if (!d.version().recipe().equals(json))
+                throw new IllegalArgumentException("Recipe " + name + "@" + d.version().version()
+                        + " is published and never changes: publish a new version instead.");
+        });
     }
 
     private static List<String> jsonList(JsonNode arr) {
