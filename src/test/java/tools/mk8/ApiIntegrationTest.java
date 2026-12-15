@@ -121,7 +121,10 @@ class ApiIntegrationTest {
             try (var res = client.get("/robots.txt")) {
                 assertEquals(200, res.code());
                 String txt = res.body().string();
-                assertTrue(txt.contains("Disallow: /admin") && txt.contains("User-agent: GPTBot"));
+                assertTrue(txt.contains("Disallow: /admin")
+                        && txt.contains("User-agent: Bytespider")
+                        && txt.contains("User-agent: GoogleOther")
+                        && txt.contains("Allow: /"));
             }
             try (var res = client.get("/api/stats/installers")) {
                 assertEquals(200, res.code());
