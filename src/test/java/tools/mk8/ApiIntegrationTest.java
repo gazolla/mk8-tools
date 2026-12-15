@@ -115,6 +115,14 @@ class ApiIntegrationTest {
                 assertEquals(200, res.code());
                 assertTrue(res.body().string().contains("jbang"));
             }
+            try (var res = client.request("/install.sh", req -> req.get().header("User-Agent", "Mozilla/5.0 (compatible; GoogleOther)"))) {
+                assertEquals(200, res.code());
+            }
+            try (var res = client.get("/robots.txt")) {
+                assertEquals(200, res.code());
+                String txt = res.body().string();
+                assertTrue(txt.contains("Disallow: /admin") && txt.contains("User-agent: GPTBot"));
+            }
             try (var res = client.get("/api/stats/installers")) {
                 assertEquals(200, res.code());
                 JsonNode json = mapper.readTree(res.body().string());
@@ -295,6 +303,25 @@ class ApiIntegrationTest {
                 JsonNode json = mapper.readTree(res.body().string());
                 assertEquals(1, json.get("totalPlugins").asLong());
                 assertEquals(1, json.get("totalDownloads").asLong());
+            }
+
+            // Declared crawlers are refused bundle downloads without inflating telemetry; MK8 clients succeed
+            try (var res = client.request("/api/plugins/weather-tool/download", req -> {
+                req.get();
+                req.header("User-Agent", "Mozilla/5.0 (compatible; Googlebot/2.1)");
+            })) {
+                assertEquals(403, res.code());
+            }
+            try (var res = client.request("/api/plugins/weather-tool/download", req -> {
+                req.get();
+                req.header("CF-IPCountry", "BR");
+                req.header("User-Agent", "MK8 registry client");
+            })) {
+                assertEquals(200, res.code());
+            }
+            try (var res = client.get("/api/stats")) {
+                assertEquals(200, res.code());
+                assertEquals(2, mapper.readTree(res.body().string()).get("totalDownloads").asLong());
             }
 
             // Detail HTML page escapes raw <script> in README and renders timestamps

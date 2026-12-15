@@ -95,19 +95,25 @@ public class WebRoutes {
     }
 
     private void downloadKiwiZip(Context ctx) {
-        pluginService.recordInstallerDownload("zip", RequestMeta.country(ctx), RequestMeta.region(ctx), RequestMeta.clientType(ctx));
+        recordInstallerPull(ctx, "zip");
         // MK8 no longer ships Kiwi: Kiwi is built from its recipe, so the old archive link leads to the installers.
         ctx.redirect("/install");
     }
 
     private void installPs1(Context ctx) {
-        pluginService.recordInstallerDownload("ps1", RequestMeta.country(ctx), RequestMeta.region(ctx), RequestMeta.clientType(ctx));
+        recordInstallerPull(ctx, "ps1");
         ctx.contentType("text/plain; charset=utf-8").result(INSTALL_PS1);
     }
 
     private void installSh(Context ctx) {
-        pluginService.recordInstallerDownload("sh", RequestMeta.country(ctx), RequestMeta.region(ctx), RequestMeta.clientType(ctx));
+        recordInstallerPull(ctx, "sh");
         ctx.contentType("text/plain; charset=utf-8").result(INSTALL_SH);
+    }
+
+    private void recordInstallerPull(Context ctx, String kind) {
+        if (!RequestMeta.isCrawler(ctx)) {
+            pluginService.recordInstallerDownload(kind, RequestMeta.country(ctx), RequestMeta.region(ctx), RequestMeta.clientType(ctx));
+        }
     }
 
     /** The installers live as files (src/main/resources/install/), so they can be run and tested as they are served. */

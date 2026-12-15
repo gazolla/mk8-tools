@@ -344,6 +344,10 @@ public class ApiRoutes {
     }
 
     private void serveDownload(Context ctx, String id, String version) {
+        if (RequestMeta.isCrawler(ctx)) {
+            ctx.status(HttpStatus.FORBIDDEN).json(Map.of("error", "Automated crawlers cannot download plugin bundles"));
+            return;
+        }
         if (!rateLimiter.allow("download", RateLimiter.clientIp(ctx), 60, 60_000L)) {
             ctx.status(HttpStatus.TOO_MANY_REQUESTS).json(Map.of("error", "Rate limit exceeded"));
             return;

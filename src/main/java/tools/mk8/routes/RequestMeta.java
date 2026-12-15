@@ -2,12 +2,34 @@ package tools.mk8.routes;
 
 import io.javalin.http.Context;
 
+import java.util.List;
+import java.util.Locale;
+
 /**
  * Shared privacy-preserving request metadata helpers (no raw IP stored).
  */
 public final class RequestMeta {
 
+    private static final List<String> CRAWLER_SIGNATURES = List.of(
+            "googlebot", "googleother", "bingbot", "applebot", "gptbot", "claudebot",
+            "ccbot", "bytespider", "perplexitybot", "grok-agent", "manus-user",
+            "webmcpindexbot", "meta-externalagent", "xdns-brand", "duckduckbot",
+            "slurp", "yandex", "baiduspider", "ahrefsbot", "semrushbot",
+            "crawler", "spider", "scraper"
+    );
+
     private RequestMeta() {}
+
+    public static boolean isCrawler(Context ctx) {
+        String ua = ctx.userAgent();
+        if (ua == null || ua.isBlank()) return false;
+        String lower = ua.toLowerCase(Locale.ROOT);
+        if (lower.contains("mk8") || lower.contains("kiwi")) return false;
+        for (String sig : CRAWLER_SIGNATURES) {
+            if (lower.contains(sig)) return true;
+        }
+        return false;
+    }
 
     public static String country(Context ctx) {
         return sanitizeHeaderTag(firstNonBlank(ctx.header("CF-IPCountry"), ctx.header("X-Country-Code")), 8);
