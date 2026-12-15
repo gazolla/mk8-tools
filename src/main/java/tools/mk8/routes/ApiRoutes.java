@@ -68,6 +68,7 @@ public class ApiRoutes {
         app.get("/api/recipes", this::listRecipes);
         app.get("/api/recipes/{name}", this::getRecipe);
         app.get("/api/recipes/{name}/versions/{version}", this::downloadRecipe);
+        app.get("/api/recipes/{name}/versions/{version}/readme", this::recipeReadme);
         app.post("/api/recipes", this::publishRecipe);
         app.get("/api/me", this::me);
     }
@@ -84,6 +85,7 @@ public class ApiRoutes {
             m.put("plugins", r.plugins());
             m.put("downloads", r.downloads());
             m.put("updatedAt", r.updatedAt());
+            m.put("manual", r.manual());
             return m;
         }).toList();
         ctx.json(Map.of("items", items, "total", items.size()));
@@ -102,6 +104,8 @@ public class ApiRoutes {
         version.put("recipe", r.version().recipe());
         version.put("recipeUrl", config.baseUrl() + "/api/recipes/" + r.name() + "/versions/" + r.version().version());
         version.put("createdAt", r.version().createdAt());
+        if (r.version().readme() != null)
+            version.put("readmeUrl", config.baseUrl() + "/api/recipes/" + r.name() + "/versions/" + r.version().version() + "/readme");
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("name", r.name());
         out.put("latestVersion", r.latestVersion());
@@ -111,6 +115,18 @@ public class ApiRoutes {
         out.put("version", version);
         out.put("versions", r.versions().stream().map(v -> Map.of("version", v.version(), "createdAt", v.createdAt())).toList());
         ctx.json(out);
+    }
+
+    /** A version's manual, as published (Markdown); 404 when it has none. Not counted as a download. */
+    private void recipeReadme(Context ctx) {
+        Optional<String> md = recipeService.find(ctx.pathParam("name"), ctx.pathParam("version"))
+                .filter(d -> d.version().version().equals(ctx.pathParam("version")))
+                .map(d -> d.version().readme());
+        if (md.isEmpty()) {
+            ctx.status(HttpStatus.NOT_FOUND).json(Map.of("error", "This recipe version has no manual"));
+            return;
+        }
+        ctx.contentType("text/markdown; charset=utf-8").result(md.get());
     }
 
     /** The recipe JSON itself, as published: what `jbang mk8 new <recipe>` fetches. */
@@ -131,14 +147,34 @@ public class ApiRoutes {
         Optional<SessionService.SessionUser> user = writer(ctx);
         if (user.isEmpty()) return;
         try {
-            byte[] body = ctx.bodyAsBytes();
-            ctx.status(HttpStatus.CREATED).json(recipeService.publish(user.get().creatorId(), body));
+            // The recipe JSON as the body, or multipart: "recipe" (the JSON) and, optionally, "readme" (its manual).
+            String type = ctx.contentType() == null ? "" : ctx.contentType().toLowerCase(java.util.Locale.ROOT);
+            byte[] body, readme = null;
+            if (type.startsWith("multipart/form-data")) {
+                UploadedFile recipe = ctx.uploadedFile("recipe"), manual = ctx.uploadedFile("readme");
+                if (recipe == null) {
+                    ctx.status(HttpStatus.BAD_REQUEST).json(Map.of("error", "Missing 'recipe' (the recipe JSON)"));
+                    return;
+                }
+                if (recipe.size() > RecipeService.MAX_BYTES || (manual != null && manual.size() > RecipeService.README_MAX_BYTES)) {
+                    ctx.status(HttpStatus.BAD_REQUEST).json(Map.of("error", "A recipe is at most " + RecipeService.MAX_BYTES / 1024
+                            + " KB and its README.md at most " + RecipeService.README_MAX_BYTES / 1024 + " KB."));
+                    return;
+                }
+                body = recipe.content().readAllBytes();
+                if (manual != null) readme = manual.content().readAllBytes();
+            } else {
+                body = ctx.bodyAsBytes();
+            }
+            ctx.status(HttpStatus.CREATED).json(recipeService.publish(user.get().creatorId(), body, readme));
         } catch (BundleValidator.ValidationException e) {
             ctx.status(HttpStatus.BAD_REQUEST).json(Map.of("error", e.getMessage()));
         } catch (PluginService.ForbiddenException e) {
             ctx.status(HttpStatus.FORBIDDEN).json(Map.of("error", e.getMessage()));
         } catch (PluginService.ConflictException e) {
             ctx.status(HttpStatus.CONFLICT).json(Map.of("error", e.getMessage()));
+        } catch (java.io.IOException e) {
+            ctx.status(HttpStatus.BAD_REQUEST).json(Map.of("error", "Could not read the upload"));
         }
     }
 

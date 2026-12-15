@@ -74,7 +74,7 @@ public interface RegistryRepository {
 
     boolean recipeVersionExists(String name, String version);
 
-    void publishRecipeVersion(long authorId, String name, String version, String description, List<String> plugins, JsonNode recipe);
+    void publishRecipeVersion(long authorId, String name, String version, String description, List<String> plugins, JsonNode recipe, String readme);
 
     void incrementRecipeDownloads(String name);
 

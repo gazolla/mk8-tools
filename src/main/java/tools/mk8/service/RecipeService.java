@@ -27,11 +27,16 @@ import java.util.regex.Pattern;
  *   "plugins": ["vault@1.2.0", "assistant@1.1.0", …], "frontDoor": "assistant" }
  * </pre>
  *
+ * A version may carry its manual — README.md, Markdown, published with the recipe (the API takes
+ * both as multipart) and, like the recipe, never changed. The recipe JSON stays exactly what the
+ * generator reads: the manual is never a field of it.
+ *
  * Authorship as for plugins: the first to publish a name owns it; a published version never changes.
  */
 public class RecipeService {
 
     public static final int MAX_BYTES = 64 * 1024;
+    public static final int README_MAX_BYTES = 128 * 1024;
     static final Pattern NAME    = Pattern.compile("^[a-z0-9][a-z0-9-]{1,62}$");
     static final Pattern VERSION = Pattern.compile("^\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.-]+)?$");
     static final Pattern MINIMUM = Pattern.compile("^(>=)?\\s*\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.-]+)?$");
@@ -65,6 +70,12 @@ public class RecipeService {
     }
 
     public PublishResult publish(long authorId, byte[] body) {
+        return publish(authorId, body, null);
+    }
+
+    /** A recipe and, when {@code readme} is not null, its manual (UTF-8 Markdown). */
+    public PublishResult publish(long authorId, byte[] body, byte[] readme) {
+        String manual = readme == null ? null : manual(readme);
         if (body == null || body.length == 0) throw new BundleValidator.ValidationException("The request body must be the recipe JSON.");
         if (body.length > MAX_BYTES) throw new BundleValidator.ValidationException("A recipe is at most " + MAX_BYTES / 1024 + " KB.");
         JsonNode r;
@@ -83,8 +94,26 @@ public class RecipeService {
 
         List<String> plugins = new ArrayList<>();
         r.path("plugins").forEach(p -> plugins.add(p.asText()));
-        repository.publishRecipeVersion(authorId, name, version, r.path("description").asText().strip(), plugins, r);
+        repository.publishRecipeVersion(authorId, name, version, r.path("description").asText().strip(), plugins, r, manual);
         return new PublishResult(name, version, "/recipes/" + name);
+    }
+
+    /** The manual as text: UTF-8, not empty, not too long. */
+    static String manual(byte[] readme) {
+        if (readme.length > README_MAX_BYTES)
+            throw new BundleValidator.ValidationException("The README.md of a recipe is at most " + README_MAX_BYTES / 1024 + " KB.");
+        String text;
+        try {
+            text = java.nio.charset.StandardCharsets.UTF_8.newDecoder()
+                    .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+                    .decode(java.nio.ByteBuffer.wrap(readme)).toString();
+        } catch (java.nio.charset.CharacterCodingException e) {
+            throw new BundleValidator.ValidationException("The README.md of a recipe must be UTF-8 text.");
+        }
+        if (text.startsWith("\uFEFF")) text = text.substring(1);
+        if (text.isBlank()) throw new BundleValidator.ValidationException("The README.md of a recipe is empty.");
+        return text;
     }
 
     /** Every problem with a recipe, in plain words; empty when it can be published. */

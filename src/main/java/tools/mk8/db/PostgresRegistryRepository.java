@@ -541,6 +541,8 @@ public class PostgresRegistryRepository implements RegistryRepository {
         String q = query == null ? "" : query.strip().toLowerCase(java.util.Locale.ROOT);
         String sql = """
                 SELECT r.name, r.latest_version, r.description, r.plugins, r.downloads, r.updated_at,
+                       EXISTS (SELECT 1 FROM recipe_versions v WHERE v.recipe_name = r.name
+                               AND v.version = r.latest_version AND v.readme IS NOT NULL) AS manual,
                        c.username, c.avatar_url, c.profile_url
                 FROM recipes r
                 JOIN creators c ON r.author_id = c.id
@@ -564,7 +566,8 @@ public class PostgresRegistryRepository implements RegistryRepository {
                             new AuthorSummary(rs.getString("username"), rs.getString("avatar_url"), rs.getString("profile_url")),
                             readTextArray(rs, "plugins"),
                             rs.getLong("downloads"),
-                            rs.getTimestamp("updated_at").toInstant()
+                            rs.getTimestamp("updated_at").toInstant(),
+                            rs.getBoolean("manual")
                     ));
                 }
             }
@@ -582,7 +585,7 @@ public class PostgresRegistryRepository implements RegistryRepository {
                 JOIN creators c ON r.author_id = c.id
                 WHERE r.name = ?
                 """;
-        String versionsSql = "SELECT version, recipe_json, created_at FROM recipe_versions WHERE recipe_name = ? ORDER BY created_at DESC";
+        String versionsSql = "SELECT version, recipe_json, created_at, readme FROM recipe_versions WHERE recipe_name = ? ORDER BY created_at DESC";
         try (Connection conn = dataSource.getConnection()) {
             String latest, description;
             long downloads;
@@ -603,7 +606,7 @@ public class PostgresRegistryRepository implements RegistryRepository {
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) {
                         versions.add(new RecipeVersionInfo(rs.getString("version"),
-                                mapper.readTree(rs.getString("recipe_json")), rs.getTimestamp("created_at").toInstant()));
+                                mapper.readTree(rs.getString("recipe_json")), rs.getTimestamp("created_at").toInstant(), rs.getString("readme")));
                     }
                 }
             }
@@ -643,7 +646,7 @@ public class PostgresRegistryRepository implements RegistryRepository {
     }
 
     @Override
-    public void publishRecipeVersion(long authorId, String name, String version, String description, List<String> plugins, JsonNode recipe) {
+    public void publishRecipeVersion(long authorId, String name, String version, String description, List<String> plugins, JsonNode recipe, String readme) {
         String upsert = """
                 INSERT INTO recipes (name, author_id, description, latest_version, plugins)
                 VALUES (?, ?, ?, ?, ?)
@@ -653,7 +656,7 @@ public class PostgresRegistryRepository implements RegistryRepository {
                     plugins = EXCLUDED.plugins,
                     updated_at = NOW()
                 """;
-        String insert = "INSERT INTO recipe_versions (recipe_name, version, recipe_json) VALUES (?, ?, ?::jsonb)";
+        String insert = "INSERT INTO recipe_versions (recipe_name, version, recipe_json, readme) VALUES (?, ?, ?::jsonb, ?)";
         try (Connection conn = dataSource.getConnection()) {
             conn.setAutoCommit(false);
             try {
@@ -669,6 +672,7 @@ public class PostgresRegistryRepository implements RegistryRepository {
                     ps.setString(1, name);
                     ps.setString(2, version);
                     ps.setString(3, mapper.writeValueAsString(recipe));
+                    ps.setString(4, readme);
                     ps.executeUpdate();
                 }
                 conn.commit();
@@ -802,6 +806,8 @@ public class PostgresRegistryRepository implements RegistryRepository {
             List<RecipeSummary> topRecipes = new ArrayList<>();
             try (PreparedStatement ps = conn.prepareStatement("""
                     SELECT r.name, r.latest_version, r.description, r.plugins, r.downloads, r.updated_at,
+                           EXISTS (SELECT 1 FROM recipe_versions v WHERE v.recipe_name = r.name
+                                   AND v.version = r.latest_version AND v.readme IS NOT NULL) AS manual,
                            c.username, c.avatar_url, c.profile_url
                     FROM recipes r JOIN creators c ON r.author_id = c.id
                     ORDER BY r.downloads DESC, r.updated_at DESC LIMIT 10
@@ -815,7 +821,8 @@ public class PostgresRegistryRepository implements RegistryRepository {
                             new AuthorSummary(rs.getString("username"), rs.getString("avatar_url"), rs.getString("profile_url")),
                             Arrays.asList((String[]) rs.getArray("plugins").getArray()),
                             rs.getLong("downloads"),
-                            rs.getTimestamp("updated_at").toInstant()
+                            rs.getTimestamp("updated_at").toInstant(),
+                            rs.getBoolean("manual")
                     ));
                 }
             }

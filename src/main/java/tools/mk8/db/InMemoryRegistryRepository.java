@@ -227,7 +227,8 @@ public class InMemoryRegistryRepository implements RegistryRepository {
                 .filter(r -> q.isEmpty() || r.name.contains(q) || r.description.toLowerCase(Locale.ROOT).contains(q))
                 .sorted(Comparator.comparing((StoredRecipe r) -> r.updatedAt).reversed())
                 .map(r -> new RecipeSummary(r.name, r.latestVersion, r.description, authorOf(r.authorId),
-                        r.plugins, r.downloads.get(), r.updatedAt))
+                        r.plugins, r.downloads.get(), r.updatedAt,
+                        r.versions.stream().filter(v -> v.version().equals(r.latestVersion)).anyMatch(v -> v.readme() != null)))
                 .toList();
     }
 
@@ -254,13 +255,13 @@ public class InMemoryRegistryRepository implements RegistryRepository {
     }
 
     @Override
-    public synchronized void publishRecipeVersion(long authorId, String name, String version, String description, List<String> plugins, JsonNode recipe) {
+    public synchronized void publishRecipeVersion(long authorId, String name, String version, String description, List<String> plugins, JsonNode recipe, String readme) {
         StoredRecipe r = recipes.computeIfAbsent(name, k -> new StoredRecipe(name, authorId));
         r.latestVersion = version;
         r.description = description;
         r.plugins = List.copyOf(plugins);
         r.updatedAt = Instant.now();
-        r.versions.add(0, new RecipeVersionInfo(version, recipe, Instant.now()));
+        r.versions.add(0, new RecipeVersionInfo(version, recipe, Instant.now(), readme));
     }
 
     @Override
@@ -570,7 +571,7 @@ public class InMemoryRegistryRepository implements RegistryRepository {
         r.plugins = recipePlugins != null ? List.copyOf(recipePlugins) : List.of();
         if (latestRecipeJson != null && !r.versions.isEmpty()) {
             RecipeVersionInfo latest = r.versions.get(0);
-            r.versions.set(0, new RecipeVersionInfo(latest.version(), latestRecipeJson, latest.createdAt()));
+            r.versions.set(0, new RecipeVersionInfo(latest.version(), latestRecipeJson, latest.createdAt(), latest.readme()));
         }
         r.updatedAt = Instant.now();
         return true;

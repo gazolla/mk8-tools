@@ -199,4 +199,100 @@ class RecipeApiTest {
             assertEquals(401, client.request("/api/me", req -> req.header("Authorization", "Bearer mk8_" + "y".repeat(43))).code());
         });
     }
+
+    private static okhttp3.Response postWithManual(io.javalin.testtools.HttpClient client, String json, byte[] readme, String token) {
+        var form = new okhttp3.MultipartBody.Builder().setType(okhttp3.MultipartBody.FORM)
+                .addFormDataPart("recipe", "recipe.json", RequestBody.create(json.getBytes(java.nio.charset.StandardCharsets.UTF_8), MediaType.parse("application/json")));
+        if (readme != null) form.addFormDataPart("readme", "README.md", RequestBody.create(readme, MediaType.parse("text/markdown")));
+        return client.request("/api/recipes", req -> {
+            req.post(form.build());
+            req.header("Authorization", "Bearer " + token);
+        });
+    }
+
+    @Test
+    void aManualTravelsWithItsVersion() throws Exception {
+        InMemoryRegistryRepository repo = new InMemoryRegistryRepository();
+        Creator alice = repo.upsertCreator(1001L, "alice", "Alice", "", "");
+        seedPlugins(repo, alice.id());
+        String t = token(repo, alice);
+        Javalin app = App.createJavalin(testConfig(), mapper, repo, new LocalStorageService(tempDir));
+        String md = """
+                # Mini — user manual
+
+                | Key | Needed? |
+                |---|---|
+                | `OPENROUTER_API_KEY` | **yes** |
+
+                ```bash
+                jbang mk8 new mini my-mini
+                ```
+
+                <script>alert(1)</script> [x](javascript:alert(1))
+                """;
+
+        JavalinTest.test(app, (server, client) -> {
+            // Refused: no recipe part, an empty manual, a manual that is not UTF-8, one too long
+            try (var res = client.request("/api/recipes", req -> {
+                req.post(new okhttp3.MultipartBody.Builder().setType(okhttp3.MultipartBody.FORM)
+                        .addFormDataPart("readme", "README.md", RequestBody.create("# x".getBytes(), MediaType.parse("text/markdown"))).build());
+                req.header("Authorization", "Bearer " + t);
+            })) { assertEquals(400, res.code()); }
+            String v1 = recipe("mini", "1.0.0", GOOD_PLUGINS, ",\"frontDoor\":\"helper\"");
+            try (var res = postWithManual(client, v1, "  \n".getBytes(), t)) { assertEquals(400, res.code()); }
+            try (var res = postWithManual(client, v1, new byte[]{(byte) 0xC3, (byte) 0x28}, t)) {
+                assertEquals(400, res.code());
+                assertTrue(res.body().string().contains("UTF-8"));
+            }
+            try (var res = postWithManual(client, v1, "a".repeat(129 * 1024).getBytes(), t)) { assertEquals(400, res.code()); }
+            assertEquals(404, client.get("/api/recipes/mini").code(), "nothing was published by a refusal");
+
+            // 1.0.0 without a manual (the JSON body, as before); 1.0.1 with one (multipart)
+            try (var res = post(client, v1, t)) { assertEquals(201, res.code()); }
+            String v2 = recipe("mini", "1.0.1", GOOD_PLUGINS, ",\"frontDoor\":\"helper\"");
+            try (var res = postWithManual(client, v2, md.getBytes(java.nio.charset.StandardCharsets.UTF_8), t)) { assertEquals(201, res.code()); }
+
+            // The recipe the generator fetches is unchanged: no manual field in it
+            try (var res = client.get("/api/recipes/mini/versions/1.0.1")) {
+                assertEquals(mapper.readTree(v2), mapper.readTree(res.body().string()));
+            }
+            // The manual, as published, per version
+            try (var res = client.get("/api/recipes/mini/versions/1.0.1/readme")) {
+                assertEquals(200, res.code());
+                assertTrue(res.header("Content-Type").startsWith("text/markdown"));
+                assertEquals(md, res.body().string());
+            }
+            assertEquals(404, client.get("/api/recipes/mini/versions/1.0.0/readme").code(), "1.0.0 has none");
+            assertEquals(404, client.get("/api/recipes/mini/versions/9.9.9/readme").code());
+            try (var res = client.get("/api/recipes/mini")) {
+                JsonNode j = mapper.readTree(res.body().string());
+                assertTrue(j.get("version").get("readmeUrl").asText().endsWith("/api/recipes/mini/versions/1.0.1/readme"));
+                assertEquals(1, j.get("downloads").asInt(), "the recipe fetched once above; reading the manual is not a download");
+            }
+            try (var res = client.get("/api/recipes/mini?version=1.0.0")) {
+                assertFalse(mapper.readTree(res.body().string()).get("version").has("readmeUrl"));
+            }
+            try (var res = client.get("/api/recipes")) {
+                assertTrue(mapper.readTree(res.body().string()).get("items").get(0).get("manual").asBoolean());
+            }
+
+            // The pages: the card's Manual button; the manual rendered (tables), safe, with its reading window
+            try (var res = client.get("/recipes")) {
+                assertTrue(res.body().string().contains("href=\"/recipes/mini#manual\""));
+            }
+            try (var res = client.get("/recipes/mini")) {
+                String html = res.body().string();
+                assertTrue(html.contains("id=\"manual\"") && html.contains("data-manual-open") && html.contains("<dialog class=\"manual-dialog\""));
+                assertTrue(html.contains("<table>") && html.contains("<code>OPENROUTER_API_KEY</code>"), "GitHub-style tables render");
+                assertTrue(html.contains("jbang mk8 new mini my-mini"));
+                assertFalse(html.contains("<script>alert(1)</script>"), "raw HTML is escaped");
+                assertFalse(html.contains("href=\"javascript:"), "unsafe links are dropped");
+                assertTrue(html.contains("/api/recipes/mini/versions/1.0.1/readme"));
+            }
+            try (var res = client.get("/recipes/mini?version=1.0.0")) {
+                String html = res.body().string();
+                assertFalse(html.contains("id=\"manual\"") || html.contains("data-manual-open"), "a version without a manual shows none");
+            }
+        });
+    }
 }

@@ -1603,3 +1603,40 @@ tbody th {
     align-items: stretch;
   }
 }
+
+/* Recipe manual: Markdown in the page and in the reading window */
+.markdown-body { line-height: 1.65; overflow-wrap: anywhere; }
+.markdown-body > :first-child { margin-block-start: 0; }
+.markdown-body h1 { font-size: 1.6rem; }
+.markdown-body h2 { font-size: 1.3rem; margin-block-start: 2rem; padding-block-end: 0.3rem; border-block-end: 1px solid var(--border); }
+.markdown-body h3 { font-size: 1.1rem; margin-block-start: 1.5rem; }
+.markdown-body table { display: block; overflow-x: auto; margin-block: 1rem; }
+.markdown-body th, .markdown-body td { border: 1px solid var(--border); padding: 0.5rem 0.75rem; position: static; }
+.markdown-body thead { position: static; }
+.markdown-body blockquote { margin: 1rem 0; padding: 0.25rem 1rem; border-inline-start: 4px solid var(--brand); color: var(--muted); background: var(--surface-alt); border-radius: 0 0.5rem 0.5rem 0; }
+.markdown-body pre { position: relative; }
+.markdown-body hr { border: 0; border-block-start: 1px solid var(--border); margin-block: 2rem; }
+.copy-code {
+  position: absolute; inset-block-start: 0.5rem; inset-inline-end: 0.5rem;
+  font: inherit; font-size: 0.75rem; padding: 0.2rem 0.6rem; border-radius: 0.5rem;
+  border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer;
+  opacity: 0; transition: opacity 120ms ease;
+}
+.markdown-body pre:hover .copy-code, .copy-code:focus-visible { opacity: 1; }
+@media (hover: none) { .copy-code { opacity: 1; } }
+
+.manual-dialog {
+  inline-size: min(52rem, 94vw); max-block-size: 88vh; padding: 0;
+  border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--surface); color: var(--text);
+  box-shadow: 0 25px 60px -15px rgb(0 0 0 / 0.45);
+}
+.manual-dialog[open] { display: flex; flex-direction: column; }
+.manual-dialog::backdrop { background: rgb(15 23 42 / 0.55); backdrop-filter: blur(2px); }
+.manual-dialog-header {
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  padding: 0.75rem 1rem 0.75rem 1.5rem; border-block-end: 1px solid var(--border); background: var(--surface-alt);
+}
+.manual-dialog-header h2 { margin: 0; font-size: 1.1rem; }
+.manual-dialog-header .btn { min-block-size: 36px; padding: 0.3rem 0.8rem; }
+.manual-dialog-body { overflow-y: auto; padding: 1.25rem 1.75rem 2rem; }

@@ -181,9 +181,10 @@ if (!Object.hasOwn(HTMLElement.prototype, "popover")) {
 
   const lang = document.documentElement.lang || undefined;
   const dateFmt = new Intl.DateTimeFormat(lang, { dateStyle: "medium" });
+  // dateStyle/timeStyle cannot be combined with timeZoneName (a TypeError that stopped every script after this one)
   const dateTimeFmt = new Intl.DateTimeFormat(lang, {
-    dateStyle: "medium",
-    timeStyle: "short",
+    year: "numeric", month: "short", day: "numeric",
+    hour: "2-digit", minute: "2-digit",
     timeZoneName: "short"
   });
 
@@ -195,4 +196,48 @@ if (!Object.hasOwn(HTMLElement.prototype, "popover")) {
       ? dateFmt.format(parsed)
       : dateTimeFmt.format(parsed);
   });
+})();
+
+// Recipe manual: "Read the manual" opens it in a reading window (a native <dialog>). Without
+// JavaScript the button is a link to the same manual, in the page (#manual).
+(function initRecipeManual() {
+  const dialog = document.getElementById("manual-dialog");
+  const source = document.getElementById("manual-body");
+  if (!dialog || !source || typeof dialog.showModal !== "function") return;
+  const body = dialog.querySelector(".manual-dialog-body");
+
+  function addCopyButtons(root) {
+    root.querySelectorAll("pre").forEach((pre) => {
+      if (pre.querySelector(".copy-code")) return;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "copy-code";
+      btn.textContent = "Copy";
+      btn.addEventListener("click", async () => {
+        const text = pre.querySelector("code")?.textContent ?? pre.textContent ?? "";
+        try { await navigator.clipboard.writeText(text); btn.textContent = "Copied!"; }
+        catch (_) { btn.textContent = "Select and copy"; }
+        setTimeout(() => { btn.textContent = "Copy"; }, 2000);
+      });
+      pre.appendChild(btn);
+    });
+  }
+
+  function open() {
+    if (!body.hasChildNodes()) {
+      body.innerHTML = source.innerHTML;
+      addCopyButtons(body);
+    }
+    if (!dialog.open) dialog.showModal();
+  }
+
+  addCopyButtons(source);
+  document.querySelectorAll("[data-manual-open]").forEach((a) =>
+    a.addEventListener("click", (e) => { e.preventDefault(); open(); history.replaceState(null, "", "#manual"); }));
+  dialog.querySelector("[data-manual-close]")?.addEventListener("click", () => dialog.close());
+  dialog.addEventListener("click", (e) => { if (e.target === dialog) dialog.close(); });   // a click on the backdrop
+  dialog.addEventListener("close", () => {
+    if (location.hash === "#manual") history.replaceState(null, "", location.pathname + location.search);
+  });
+  if (location.hash === "#manual") open();
 })();

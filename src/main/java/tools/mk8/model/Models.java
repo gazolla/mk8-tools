@@ -85,14 +85,16 @@ public final class Models {
             AuthorSummary author,
             List<String> plugins,
             long downloads,
-            Instant updatedAt
+            Instant updatedAt,
+            boolean manual
     ) {}
 
-    /** One published version of a recipe: the recipe JSON, whole. */
+    /** One published version of a recipe: the recipe JSON, whole, and its manual (README.md; null when none). */
     public record RecipeVersionInfo(
             String version,
             JsonNode recipe,
-            Instant createdAt
+            Instant createdAt,
+            String readme
     ) {}
 
     public record RecipeDetail(

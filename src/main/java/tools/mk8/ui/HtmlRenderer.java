@@ -103,8 +103,11 @@ public class HtmlRenderer {
     }
 
     private final ObjectMapper mapper;
-    private final Parser mdParser = Parser.builder().build();
+    private static final List<org.commonmark.Extension> MD_EXTENSIONS =
+            List.of(org.commonmark.ext.gfm.tables.TablesExtension.create());
+    private final Parser mdParser = Parser.builder().extensions(MD_EXTENSIONS).build();
     private final org.commonmark.renderer.html.HtmlRenderer mdHtml = org.commonmark.renderer.html.HtmlRenderer.builder()
+            .extensions(MD_EXTENSIONS)
             .escapeHtml(true)
             .sanitizeUrls(true)
             .build();
@@ -746,7 +749,7 @@ Output: %s</code></pre>
                       <h2 id="token-usage-heading">Como usar seu token</h2>
                       <ol>
                         <li><strong>Diretamente no Kiwi (<code>MK8_TOOLS_TOKEN</code>):</strong> ao pedir para o Kiwi publicar um plugin criado ou alterado (<code>tool.registry.publish</code>), informe o token quando ele solicitar <code>MK8_TOOLS_TOKEN</code> — ele será salvo no Vault criptografado local.</li>
-                        <li><strong>Via terminal, scripts ou CI/CD (<code>Authorization: Bearer</code>):</strong> envie o token no cabeçalho <code>Authorization</code> para publicar plugins (<code>POST /api/plugins</code>), publicar receitas (<code>POST /api/recipes</code>) ou verificar a conta associada (<code>GET /api/me</code>):</li>
+                        <li><strong>Via terminal, scripts ou CI/CD (<code>Authorization: Bearer</code>):</strong> envie o token no cabeçalho <code>Authorization</code> para publicar plugins (<code>POST /api/plugins</code>), publicar receitas (<code>POST /api/recipes</code> — o JSON, ou multipart com <code>recipe</code> e o manual <code>readme</code>, um <code>README.md</code>) ou verificar a conta associada (<code>GET /api/me</code>):</li>
                       </ol>
                       <pre><code>curl -fsS -X POST https://mk8.tools/api/plugins \\
                       -H "Authorization: Bearer $MK8_TOOLS_TOKEN" \\
@@ -763,7 +766,7 @@ Output: %s</code></pre>
                   <h2 id="token-usage-heading">How to use your token</h2>
                   <ol>
                     <li><strong>Inside Kiwi (<code>MK8_TOOLS_TOKEN</code>):</strong> when asking Kiwi to publish a plugin (<code>tool.registry.publish</code>), paste your token when prompted for <code>MK8_TOOLS_TOKEN</code> (or set it during onboarding); Kiwi stores it in your encrypted local Vault.</li>
-                    <li><strong>From CLI, scripts, or CI/CD (<code>Authorization: Bearer</code>):</strong> pass your token in the <code>Authorization</code> header to publish plugins (<code>POST /api/plugins</code>), publish recipes (<code>POST /api/recipes</code>), or verify token ownership (<code>GET /api/me</code>):</li>
+                    <li><strong>From CLI, scripts, or CI/CD (<code>Authorization: Bearer</code>):</strong> pass your token in the <code>Authorization</code> header to publish plugins (<code>POST /api/plugins</code>), publish recipes (<code>POST /api/recipes</code> — the JSON, or multipart with <code>recipe</code> and its manual <code>readme</code>, a <code>README.md</code>), or verify token ownership (<code>GET /api/me</code>):</li>
                   </ol>
                   <pre><code>curl -fsS -X POST https://mk8.tools/api/plugins \\
                   -H "Authorization: Bearer $MK8_TOOLS_TOKEN" \\
@@ -876,11 +879,14 @@ Output: %s</code></pre>
                             <span>%d downloads</span>
                             <span>%s %s</span>
                           </div>
+                          %s
                         </article>
                         """.formatted(esc(r.name()), esc(r.name()), esc(r.latestVersion()), esc(r.description()),
                         avatarImg(r.author().avatarUrl(), r.author().username()), esc(r.author().username()),
                         r.plugins().size(), t(lang, "plugins", "plugins"), r.downloads(),
-                        t(lang, "Updated", "Atualizado em"), timeTag(r.updatedAt(), lang, false)));
+                        t(lang, "Updated", "Atualizado em"), timeTag(r.updatedAt(), lang, false),
+                        r.manual() ? "<div class=\"actions-row\"><a class=\"btn\" href=\"/recipes/" + esc(r.name()) + "#manual\">📖 "
+                                + t(lang, "Manual", "Manual") + "</a></div>" : ""));
             }
             list.append("</div>");
         }
@@ -937,6 +943,26 @@ Output: %s</code></pre>
                     .append("\"><code>").append(esc(v.version())).append("</code></a></th><td>").append(timeTag(v.createdAt(), lang, false)).append("</td></tr>");
         }
         String platform = r.has("platform") ? "<span class=\"badge\">MK8 " + esc(r.path("platform").asText()) + "</span>" : "";
+        String readme = d.version().readme();
+        String manualButton = readme == null ? "" : "<p><a class=\"btn btn-primary\" href=\"#manual\" data-manual-open>📖 "
+                + t(lang, "Read the manual", "Ler o manual") + "</a></p>";
+        String manual = readme == null ? "" : """
+                  <section id="manual" style="margin-block: 1.5rem;">
+                    <h2>%s</h2>
+                    <div class="card markdown-body" id="manual-body">%s</div>
+                    <p class="hint">%s <a href="%s"><code>README.md</code></a></p>
+                  </section>
+                  <dialog class="manual-dialog" id="manual-dialog" aria-labelledby="manual-dialog-title">
+                    <div class="manual-dialog-header">
+                      <h2 id="manual-dialog-title">%s</h2>
+                      <button class="btn" type="button" data-manual-close aria-label="%s">✕</button>
+                    </div>
+                    <div class="markdown-body manual-dialog-body"></div>
+                  </dialog>
+                """.formatted(t(lang, "Manual", "Manual"), renderMarkdown(readme),
+                t(lang, "The manual as Markdown:", "O manual em Markdown:"),
+                "/api/recipes/" + esc(d.name()) + "/versions/" + esc(d.version().version()) + "/readme",
+                esc(d.name()) + " — " + t(lang, "manual", "manual"), t(lang, "Close", "Fechar"));
         String body = """
                 <article>
                   <div class="card" style="margin-block-end: 1.5rem;">
@@ -956,6 +982,7 @@ Output: %s</code></pre>
                     <h2>%s</h2>
                     <pre><code>jbang mk8 new %s %s</code></pre>
                     <p class="hint">%s <a href="%s"><code>%s</code></a></p>
+                    %s
                   </section>
                   <section style="margin-block: 1.5rem;">
                     <h2>%s (%d)</h2>
@@ -965,6 +992,7 @@ Output: %s</code></pre>
                     <h2>%s</h2>
                     <table><tbody>%s</tbody></table>
                   </section>
+                  %s
                 </article>
                 """.formatted(
                 esc(d.name()), esc(d.version().version()), esc(d.description()),
@@ -976,8 +1004,9 @@ Output: %s</code></pre>
                 t(lang, "The recipe as JSON:", "A receita em JSON:"),
                 "/api/recipes/" + esc(d.name()) + "/versions/" + esc(d.version().version()),
                 "/api/recipes/" + esc(d.name()) + "/versions/" + esc(d.version().version()),
+                manualButton,
                 t(lang, "Plugins", "Plugins"), r.path("plugins").size(), plugins.toString(),
-                t(lang, "Versions", "Versões"), versions.toString());
+                t(lang, "Versions", "Versões"), versions.toString(), manual);
         return layout(esc(d.name()) + " — " + t(lang, "Recipes", "Receitas") + " — mk8.tools", "/recipes", user, lang, body);
     }
 
