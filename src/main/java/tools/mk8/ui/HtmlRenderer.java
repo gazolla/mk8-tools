@@ -329,8 +329,7 @@ jbang mk8 onboard kiwi --check</code></pre>
                         <p class="hint" style="margin: 0;">@%s &middot; %s &middot; %d %s</p>
                       </div>
                     </div>
-                    <p>%s</p>
-                    <p>%s</p>
+                    %s
                     <div class="actions-row">
                       <a class="btn btn-primary" href="%s" rel="noopener noreferrer">GitHub (@%s)</a>
                       <a class="btn" href="https://github.com/gazolla/MK8" rel="noopener noreferrer">gazolla/MK8</a>
@@ -361,13 +360,10 @@ jbang mk8 onboard kiwi --check</code></pre>
                 esc(profile.name()),
                 esc(profile.name()),
                 esc(profile.login()),
-                esc(profile.location() == null || profile.location().isBlank() ? "Brazil" : profile.location()),
+                esc(profile.location() == null || profile.location().isBlank() ? "Brasília, Brazil" : profile.location()),
                 profile.publicRepos(),
                 t(lang, "public repositories", "repositórios públicos"),
-                esc(profile.bio()),
-                t(lang,
-                        "Creator of the <strong>MK8</strong> microkernel, the <strong>Kiwi</strong> multi-agent application, and the <strong>mk8.tools</strong> plugin registry.",
-                        "Criador do microkernel <strong>MK8</strong>, da aplicação multi-agente <strong>Kiwi</strong> e do registry de plugins <strong>mk8.tools</strong>."),
+                aboutBioHtml(lang),
                 esc(profile.profileUrl()),
                 esc(profile.login()),
                 t(lang, "Project Structure", "Estrutura dos Projetos"),
@@ -382,6 +378,42 @@ jbang mk8 onboard kiwi --check</code></pre>
                         "Portal de documentação e registry de plugins onde criadores publicam pacotes e instâncias Kiwi descobrem e verificam checksums.")
         );
         return layout(t(lang, "About — mk8.tools", "Sobre — mk8.tools"), "/about", user, lang, body);
+    }
+
+    private static String aboutBioHtml(Lang lang) {
+        if (lang == Lang.PT) {
+            return """
+                    <p>
+                      Engenheiro de software e arquiteto backend residente em Brasília cuja trajetória é guiada pela curiosidade de
+                      entender e construir sistemas desde a base, passou pelo Windows em Delphi, pelo Java, pelo iPhone e pelo Mac.
+                      Em 2024 ele volta ao Java com foco em desenvolvimento com LLMs e mais recentemente com agentes de IA.
+                    </p>
+                    <p>
+                      Fora do terminal, essa mesma mentalidade continua no mundo físico: ele projeta sua própria automação residencial
+                      local-first com Home Assistant e Zigbee e testa modelos de linguagem rodando localmente em casa. Entre uma
+                      palestra no SouJava Brasília e outra, equilibra o código com treinos de musculação, leituras de filosofia e
+                      economia, filmes clássicos de ficção científica e viagens com a família.
+                    </p>
+                    <p>
+                      Criador do microkernel <strong>MK8</strong>, da aplicação multi-agente <strong>Kiwi</strong> e do registry de plugins <strong>mk8.tools</strong>.
+                    </p>
+                    """;
+        }
+        return """
+                <p>
+                  Software engineer and backend architect based in Brasília whose path is driven by curiosity to understand and build
+                  systems from the ground up, spanning Windows in Delphi, Java, iPhone, and Mac. In 2024 he returned to Java, focusing
+                  on LLM development and, more recently, AI agents.
+                </p>
+                <p>
+                  Outside the terminal, the same mindset continues in the physical world: he designs his own local-first home automation
+                  with Home Assistant and Zigbee and tests language models running locally at home. Between talks at SouJava Brasília,
+                  he balances code with strength training, reading philosophy and economics, classic sci-fi films, and traveling with his family.
+                </p>
+                <p>
+                  Creator of the <strong>MK8</strong> microkernel, the <strong>Kiwi</strong> multi-agent application, and the <strong>mk8.tools</strong> plugin registry.
+                </p>
+                """;
     }
 
     public String renderCreate(SessionService.SessionUser user, Lang lang) {

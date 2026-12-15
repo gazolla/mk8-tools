@@ -230,7 +230,7 @@ public class WebRoutes {
                 "gazolla",
                 "Sebastiao Gazolla Jr",
                 "Enzo's father, passion for technology, Software Engineer, iOS, MacOS and Java Developer.",
-                "Brazil",
+                "Brasília, Brazil",
                 "https://avatars.githubusercontent.com/u/83936?v=4",
                 "https://github.com/gazolla",
                 82

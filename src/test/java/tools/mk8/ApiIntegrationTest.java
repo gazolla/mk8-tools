@@ -131,6 +131,14 @@ class ApiIntegrationTest {
                 String html = res.body().string();
                 assertTrue(html.contains("Sebastiao Gazolla Jr"));
                 assertTrue(html.contains("gazolla"));
+                assertTrue(html.contains("Software engineer and backend architect based in Brasília"));
+                assertTrue(html.contains("SouJava Brasília") && html.contains("Home Assistant"));
+            }
+            try (var res = client.get("/about?lang=pt")) {
+                assertEquals(200, res.code());
+                String html = res.body().string();
+                assertTrue(html.contains("Engenheiro de software e arquiteto backend residente em Brasília"));
+                assertTrue(html.contains("SouJava Brasília") && html.contains("Home Assistant"));
             }
             assertEquals(200, client.get("/terms").code());
             assertEquals(200, client.get("/privacy").code());
