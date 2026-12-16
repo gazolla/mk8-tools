@@ -2011,7 +2011,7 @@ mk8 apps</code></pre>
 
                   <h2>1. Three-Layer Architecture</h2>
                   <figure class="docs-figure">
-                    <img src="/img/docs-hub-spoke.jpg" alt="MK8 Hub-and-Spoke Microkernel Blueprint: KERNEL connected to AGENTS, SYSTEM, and TOOLS" width="1280" height="720" loading="lazy">
+                    <img src="/img/docs-hub-spoke.jpg" alt="MK8 Architecture Hub-and-Spoke Blueprint: KERNEL and Interceptors connected to isolated PLUGINS" width="1280" height="720" loading="lazy">
                     <figcaption>Hub-and-spoke isolation: all inter-process communication passes through the minimal <code>KERNEL</code> bus; a crash in one plugin never takes down the others.</figcaption>
                   </figure>
                   <pre><code>┌──────────────────────────────────────────────────────────┐
@@ -2037,6 +2037,10 @@ mk8 apps</code></pre>
                     <code>/tmp/mk8/kernel.sock</code>), bypassing TCP stack overhead. Every message travels as a length-prefixed frame:
                   </p>
                   <pre><code>[ Length Header: 4 bytes big-endian int32 ] [ Payload: N bytes UTF-8 JSON (KernelEvent) ]</code></pre>
+                  <figure class="docs-figure">
+                    <img src="/img/docs-uds-frame.jpg" alt="Plugin – Kernel UDS Communication: The Frame — 4-byte length prefix plus UTF-8 JSON payload for one KernelEvent" width="1280" height="720" loading="lazy">
+                    <figcaption>Binary wire framing over UDS: each <code>KernelEvent</code> travels as a length-prefixed frame (<code>4 bytes length</code> + UTF-8 JSON payload) handled cleanly with Virtual Threads.</figcaption>
+                  </figure>
 
                   <h2>3. Universal <code>KernelEvent</code> Envelope</h2>
                   <pre><code>{
@@ -2097,7 +2101,19 @@ mk8 apps</code></pre>
                     </table>
                   </div>
 
-                  <h2>5. Kiwi &amp; Safe Plugin Installation</h2>
+                  <h2>5. Plugin anatomy</h2>
+                  <p>
+                    No annotations, no framework: every MK8 plugin pairs a declarative <code>plugin.json</code> contract
+                    with a standalone JVM handler wired through <code>PluginBase.run(...)</code>. The kernel discovers
+                    the capability, starts the process <code>on-demand</code> over UDS, routes matching
+                    <code>KernelEvent</code> messages, and stops it after <code>idleTimeoutSeconds</code> (5 idle minutes by default).
+                  </p>
+                  <figure class="docs-figure">
+                    <img src="/img/docs-plugin-anatomy.jpg" alt="MK8 Plugin Anatomy: plugin.json declarative contract paired with WeatherTool.java UDS handler" width="1280" height="720" loading="lazy">
+                    <figcaption>A real MK8 plugin: <code>plugin.json</code> declares lifecycle and capabilities while <code>WeatherTool.java</code> handles events via <code>PluginBase.run</code>.</figcaption>
+                  </figure>
+
+                  <h2>6. Kiwi &amp; Safe Plugin Installation</h2>
                   <p>
                     <strong>Kiwi</strong> (<code>projects/Kiwi/</code>) is MK8's flagship multi-agent system, featuring
                     <code>Boot.java</code>, <code>Onboard.java</code>, <code>Start.java</code>, persistent services in <code>system/</code>
@@ -2114,7 +2130,7 @@ mk8 apps</code></pre>
                     <figcaption>Self-extension &amp; safe installation pipeline (Route R4): natural-language request → Java code generation &amp; review → isolated smoke test → live capability catalog.</figcaption>
                   </figure>
 
-                  <h2>6. Plugin Types &amp; <code>plugin.json</code> Contract</h2>
+                  <h2>7. Plugin Types &amp; <code>plugin.json</code> Contract</h2>
                   <div tabindex="0" role="region" aria-labelledby="types-caption" class="table-wrapper" style="margin-block-end: 1.5rem;">
                     <table>
                       <caption id="types-caption" class="visually-hidden">Supported MK8 plugin types</caption>
@@ -2199,7 +2215,7 @@ mk8 apps</code></pre>
 
                   <h2>1. Arquitetura em 3 Camadas</h2>
                   <figure class="docs-figure">
-                    <img src="/img/docs-hub-spoke.jpg" alt="Blueprint da Arquitetura Hub-and-Spoke MK8: KERNEL conectado a AGENTS, SYSTEM e TOOLS" width="1280" height="720" loading="lazy">
+                    <img src="/img/docs-hub-spoke.jpg" alt="Blueprint da Arquitetura Hub-and-Spoke MK8: KERNEL e Interceptors conectados a PLUGINS isolados" width="1280" height="720" loading="lazy">
                     <figcaption>Isolamento hub-and-spoke: toda comunicação passa pelo barramento mínimo do <code>KERNEL</code>; a queda de um plugin não derruba os demais processos.</figcaption>
                   </figure>
                   <pre><code>┌──────────────────────────────────────────────────────────┐
@@ -2226,6 +2242,10 @@ mk8 apps</code></pre>
                     prefixo de tamanho:
                   </p>
                   <pre><code>[ Length Header: 4 bytes big-endian int32 ] [ Payload: N bytes JSON UTF-8 (KernelEvent) ]</code></pre>
+                  <figure class="docs-figure">
+                    <img src="/img/docs-uds-frame.jpg" alt="Comunicação Plugin – Kernel via UDS: O Frame — prefixo de 4 bytes com tamanho mais payload JSON UTF-8 de um KernelEvent" width="1280" height="720" loading="lazy">
+                    <figcaption>Framing binário no UDS: cada <code>KernelEvent</code> trafega em um frame com prefixo de tamanho (<code>4 bytes length</code> + payload JSON UTF-8), tratado de forma simples com Virtual Threads.</figcaption>
+                  </figure>
 
                   <h2>3. Envelope Universal <code>KernelEvent</code></h2>
                   <pre><code>{
@@ -2286,7 +2306,19 @@ mk8 apps</code></pre>
                     </table>
                   </div>
 
-                  <h2>5. Kiwi &amp; Instalação Segura de Plugins</h2>
+                  <h2>5. Anatomia de um Plugin</h2>
+                  <p>
+                    Sem annotations e sem framework: cada plugin MK8 combina um contrato declarativo <code>plugin.json</code>
+                    com um handler JVM independente conectado via <code>PluginBase.run(...)</code>. O kernel descobre
+                    a capability, inicia o processo em modo <code>on-demand</code> sobre UDS, roteia mensagens
+                    <code>KernelEvent</code> compatíveis e encerra o processo após <code>idleTimeoutSeconds</code> (5 minutos ociosos por padrão).
+                  </p>
+                  <figure class="docs-figure">
+                    <img src="/img/docs-plugin-anatomy.jpg" alt="Anatomia de um Plugin MK8: contrato declarativo plugin.json pareado com o handler UDS WeatherTool.java" width="1280" height="720" loading="lazy">
+                    <figcaption>Um plugin MK8 real: <code>plugin.json</code> declara ciclo de vida e capabilities enquanto <code>WeatherTool.java</code> trata eventos com <code>PluginBase.run</code>.</figcaption>
+                  </figure>
+
+                  <h2>6. Kiwi &amp; Instalação Segura de Plugins</h2>
                   <p>
                     O <strong>Kiwi</strong> (<code>projects/Kiwi/</code>) é a distro multi-agente principal do MK8, composta por
                     <code>Boot.java</code>, <code>Onboard.java</code>, <code>Start.java</code>, serviços persistentes em <code>system/</code>
@@ -2303,7 +2335,7 @@ mk8 apps</code></pre>
                     <figcaption>Ciclo de extensão segura (Rota R4): pedido em linguagem natural → geração e revisão do código Java → build e smoke test isolados → catálogo de capabilities.</figcaption>
                   </figure>
 
-                  <h2>6. Tipos de Plugin &amp; Contrato <code>plugin.json</code></h2>
+                  <h2>7. Tipos de Plugin &amp; Contrato <code>plugin.json</code></h2>
                   <div tabindex="0" role="region" aria-labelledby="types-caption" class="table-wrapper" style="margin-block-end: 1.5rem;">
                     <table>
                       <caption id="types-caption" class="visually-hidden">Tipos suportados de plugins MK8</caption>
