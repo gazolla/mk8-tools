@@ -175,6 +175,20 @@ class EnterpriseRoutesTest {
                 .header("Cookie", cookiePair).GET().build(), HttpResponse.BodyHandlers.ofString());
         assertTrue(mods.body().contains("ent-iam"), "Private module visible in portal");
 
+        // Creating a token via Portal POST must NEVER leak mk8e_ in Location URL (uses HttpOnly flash cookie)
+        HttpResponse<String> createTok = noRedirect.send(HttpRequest.newBuilder(URI.create(baseUrl + "/enterprise/portal/tokens"))
+                .header("Cookie", cookiePair)
+                .header("Content-Type", "application/x-www-form-urlencoded")
+                .POST(HttpRequest.BodyPublishers.ofString("name=ci-runner"))
+                .build(), HttpResponse.BodyHandlers.ofString());
+        assertEquals(302, createTok.statusCode());
+        String loc = createTok.headers().firstValue("Location").orElse("");
+        assertEquals("/enterprise/portal/tokens", loc, "Token must NEVER appear in redirect URL");
+        assertFalse(loc.contains("mk8e_"), "No mk8e_ secret in Location header");
+        String flashCookie = createTok.headers().allValues("Set-Cookie").stream()
+                .filter(c -> c.startsWith("mk8_ent_flash_tok=")).findFirst().orElse("");
+        assertTrue(flashCookie.contains("HttpOnly"), "Flash cookie must be HttpOnly");
+
         // Admin member CRUD
         HttpResponse<String> addMem = http.send(HttpRequest.newBuilder(URI.create(baseUrl + "/api/admin/enterprise/orgs/" + org.id() + "/members"))
                 .header("Authorization", "Bearer " + ADMIN_TOKEN)

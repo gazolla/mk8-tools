@@ -35,6 +35,7 @@ import java.util.Optional;
 public class EnterpriseRoutes {
 
     public static final String ENT_SESSION_COOKIE = "mk8_ent_session";
+    private static final String ENT_FLASH_TOKEN_COOKIE = "mk8_ent_flash_tok";
 
     private final AppConfig config;
     private final RegistryRepository repository;
@@ -628,7 +629,11 @@ jbang mk8 recipes</code></pre>
         if (orgOpt.isEmpty()) { ctx.redirect("/enterprise/login"); return; }
         EnterpriseOrg org = orgOpt.get();
         Lang lang = resolveLang(ctx);
-        String createdToken = ctx.queryParam("created");
+        // Single-use HttpOnly flash cookie: never expose raw mk8e_ tokens in URLs or proxy logs.
+        String createdToken = ctx.cookie(ENT_FLASH_TOKEN_COOKIE);
+        if (createdToken != null && !createdToken.isBlank()) {
+            ctx.removeCookie(ENT_FLASH_TOKEN_COOKIE, "/enterprise/portal");
+        }
         String banner = (createdToken != null && !createdToken.isBlank())
                 ? "<article class=\"card\" style=\"border-color:#16a34a;\"><strong>"
                   + t(lang, "New token created (copy now — shown once):", "Novo token criado (copie agora — exibido uma única vez):")
@@ -676,7 +681,10 @@ jbang mk8 recipes</code></pre>
         if (name == null || name.isBlank()) name = "portal-token";
         String raw = ApiTokens.newEnterpriseToken();
         repository.createEnterpriseToken(orgOpt.get().id(), name.trim(), ApiTokens.displayPrefix(raw), ApiTokens.hash(raw), orgOpt.get().expiresAt());
-        ctx.redirect("/enterprise/portal/tokens?created=" + java.net.URLEncoder.encode(raw, StandardCharsets.UTF_8));
+        Cookie flash = new Cookie(ENT_FLASH_TOKEN_COOKIE, raw, "/enterprise/portal", 60, config.isHttps(), 0, true);
+        flash.setSameSite(SameSite.STRICT);
+        ctx.cookie(flash);
+        ctx.redirect("/enterprise/portal/tokens");
     }
 
     private void portalRevokeToken(Context ctx) {
