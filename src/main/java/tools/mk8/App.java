@@ -16,6 +16,7 @@ import tools.mk8.db.RegistryRepository;
 import tools.mk8.routes.AdminRoutes;
 import tools.mk8.routes.ApiRoutes;
 import tools.mk8.routes.AuthRoutes;
+import tools.mk8.routes.EnterpriseRoutes;
 import tools.mk8.routes.WebRoutes;
 import tools.mk8.service.BundleValidator;
 import tools.mk8.service.PluginService;
@@ -103,6 +104,7 @@ public class App {
         ApiRoutes apiRoutes = new ApiRoutes(config, repository, storage, pluginService, recipeService, authRoutes, sessionService, rateLimiter);
         WebRoutes webRoutes = new WebRoutes(config, pluginService, recipeService, authRoutes, sessionService, rateLimiter, renderer, repository);
         AdminRoutes adminRoutes = new AdminRoutes(config, repository, storage, pluginService, recipeService, sessionService, rateLimiter, mapper, adminRenderer);
+        EnterpriseRoutes enterpriseRoutes = new EnterpriseRoutes(config, repository, mapper);
 
         Javalin app = Javalin.create(javalinConfig -> {
             javalinConfig.jsonMapper(new JavalinJackson(mapper, false));
@@ -140,6 +142,7 @@ public class App {
         apiRoutes.register(app);
         webRoutes.register(app);
         adminRoutes.register(app);
+        enterpriseRoutes.register(app);
 
         return app;
     }

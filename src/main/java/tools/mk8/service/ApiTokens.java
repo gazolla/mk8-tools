@@ -14,6 +14,7 @@ public final class ApiTokens {
 
     private static final SecureRandom RANDOM = new SecureRandom();
     public static final String PREFIX = "mk8_";
+    public static final String ENTERPRISE_PREFIX = "mk8e_";
     public static final int MAX_PER_CREATOR = 10;
 
     private ApiTokens() {}
@@ -22,6 +23,12 @@ public final class ApiTokens {
         byte[] b = new byte[32];
         RANDOM.nextBytes(b);
         return PREFIX + Base64.getUrlEncoder().withoutPadding().encodeToString(b);
+    }
+
+    public static String newEnterpriseToken() {
+        byte[] b = new byte[32];
+        RANDOM.nextBytes(b);
+        return ENTERPRISE_PREFIX + Base64.getUrlEncoder().withoutPadding().encodeToString(b);
     }
 
     public static String hash(String token) {
@@ -34,11 +41,17 @@ public final class ApiTokens {
 
     /** What a list shows of a token: its first characters only. */
     public static String displayPrefix(String token) {
-        return token.substring(0, Math.min(token.length(), PREFIX.length() + 6));
+        int baseLen = token.startsWith(ENTERPRISE_PREFIX) ? ENTERPRISE_PREFIX.length() : PREFIX.length();
+        return token.substring(0, Math.min(token.length(), baseLen + 6));
     }
 
     public static boolean looksLikeToken(String s) {
         return s != null && s.startsWith(PREFIX) && s.length() >= PREFIX.length() + 40 && s.length() <= 80
                 && s.substring(PREFIX.length()).matches("[A-Za-z0-9_-]+");
+    }
+
+    public static boolean looksLikeEnterpriseToken(String s) {
+        return s != null && s.startsWith(ENTERPRISE_PREFIX) && s.length() >= ENTERPRISE_PREFIX.length() + 40 && s.length() <= 85
+                && s.substring(ENTERPRISE_PREFIX.length()).matches("[A-Za-z0-9_-]+");
     }
 }

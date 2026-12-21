@@ -1123,6 +1123,7 @@ Output: %s</code></pre>
                             <li><a href="/install"%s>%s</a></li>
                             <li><a href="/plugins"%s>Plugins</a></li>
                             <li><a href="/recipes"%s>%s</a></li>
+                            <li><a href="/enterprise"%s>Enterprise</a></li>
                             %s
                             <li><a href="/about"%s>%s</a></li>
                           </ul>
@@ -1161,6 +1162,7 @@ Output: %s</code></pre>
                 currentAttr(activePath, "/install"), t(lang, "Install", "Instalar"),
                 currentAttr(activePath, "/plugins"),
                 currentAttr(activePath, "/recipes"), t(lang, "Recipes", "Receitas"),
+                currentAttr(activePath, "/enterprise"),
                 authItem,
                 currentAttr(activePath, "/about"), t(lang, "About", "Sobre"),
                 langSwitch,

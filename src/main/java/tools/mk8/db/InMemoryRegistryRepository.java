@@ -27,6 +27,8 @@ public class InMemoryRegistryRepository implements RegistryRepository {
         final Instant createdAt = Instant.now();
         Instant updatedAt = Instant.now();
         final List<PluginVersionInfo> versions = new ArrayList<>();
+        String visibility = "PUBLIC";
+        Long orgId = null;
 
         StoredPlugin(String id, long authorId) {
             this.id = id;
@@ -43,6 +45,8 @@ public class InMemoryRegistryRepository implements RegistryRepository {
         final AtomicLong downloads = new AtomicLong();
         Instant updatedAt = Instant.now();
         final List<RecipeVersionInfo> versions = new ArrayList<>();
+        String visibility = "PUBLIC";
+        Long orgId = null;
 
         StoredRecipe(String name, long authorId) {
             this.name = name;
@@ -626,5 +630,141 @@ public class InMemoryRegistryRepository implements RegistryRepository {
     @Override
     public synchronized boolean deleteApiTokenAdmin(long tokenId) {
         return tokens.remove(tokenId) != null;
+    }
+
+    // ── Enterprise Private Registry ──────────────────────────────────────────
+
+    private record StoredEnterpriseToken(
+            long id, long orgId, String name, String prefix, String hash,
+            Instant expiresAt, Instant createdAt, Instant lastUsedAt, Instant revokedAt
+    ) {}
+
+    private final AtomicLong enterpriseOrgSeq = new AtomicLong(1);
+    private final AtomicLong enterpriseTokenSeq = new AtomicLong(1);
+    private final Map<Long, EnterpriseOrg> enterpriseOrgs = new ConcurrentHashMap<>();
+    private final Map<Long, StoredEnterpriseToken> enterpriseTokens = new ConcurrentHashMap<>();
+
+    @Override
+    public synchronized EnterpriseOrg createEnterpriseOrg(String slug, String name, String tier, Instant expiresAt) {
+        String cleanSlug = slug.trim().toLowerCase(Locale.ROOT);
+        boolean dup = enterpriseOrgs.values().stream().anyMatch(o -> o.slug().equalsIgnoreCase(cleanSlug));
+        if (dup) throw new IllegalArgumentException("Organization slug already exists: " + cleanSlug);
+        long id = enterpriseOrgSeq.getAndIncrement();
+        EnterpriseOrg org = new EnterpriseOrg(id, cleanSlug, name.trim(),
+                (tier == null || tier.isBlank()) ? "pilot" : tier.trim().toLowerCase(Locale.ROOT),
+                "active", expiresAt, Instant.now());
+        enterpriseOrgs.put(id, org);
+        return org;
+    }
+
+    @Override
+    public synchronized List<EnterpriseOrg> listEnterpriseOrgs() {
+        return enterpriseOrgs.values().stream()
+                .sorted(Comparator.comparing(EnterpriseOrg::createdAt).reversed())
+                .toList();
+    }
+
+    @Override
+    public synchronized Optional<EnterpriseOrg> findEnterpriseOrgById(long id) {
+        return Optional.ofNullable(enterpriseOrgs.get(id));
+    }
+
+    @Override
+    public synchronized boolean updateEnterpriseOrg(long id, String status, String tier, Instant expiresAt) {
+        EnterpriseOrg cur = enterpriseOrgs.get(id);
+        if (cur == null) return false;
+        enterpriseOrgs.put(id, new EnterpriseOrg(
+                cur.id(), cur.slug(), cur.name(),
+                (tier != null && !tier.isBlank()) ? tier.trim().toLowerCase(Locale.ROOT) : cur.tier(),
+                (status != null && !status.isBlank()) ? status.trim().toLowerCase(Locale.ROOT) : cur.status(),
+                expiresAt != null ? expiresAt : cur.expiresAt(),
+                cur.createdAt()));
+        return true;
+    }
+
+    @Override
+    public synchronized EnterpriseToken createEnterpriseToken(long orgId, String name, String prefix, String tokenHash, Instant expiresAt) {
+        if (!enterpriseOrgs.containsKey(orgId)) throw new IllegalArgumentException("Unknown enterprise org: " + orgId);
+        long id = enterpriseTokenSeq.getAndIncrement();
+        Instant now = Instant.now();
+        StoredEnterpriseToken t = new StoredEnterpriseToken(id, orgId, name.trim(), prefix, tokenHash, expiresAt, now, null, null);
+        enterpriseTokens.put(id, t);
+        return new EnterpriseToken(t.id(), t.orgId(), t.name(), t.prefix(), t.expiresAt(), t.createdAt(), t.lastUsedAt(), t.revokedAt());
+    }
+
+    @Override
+    public synchronized List<EnterpriseToken> listEnterpriseTokens(long orgId) {
+        return enterpriseTokens.values().stream()
+                .filter(t -> t.orgId() == orgId)
+                .sorted(Comparator.comparing(StoredEnterpriseToken::createdAt).reversed())
+                .map(t -> new EnterpriseToken(t.id(), t.orgId(), t.name(), t.prefix(), t.expiresAt(), t.createdAt(), t.lastUsedAt(), t.revokedAt()))
+                .toList();
+    }
+
+    @Override
+    public synchronized boolean revokeEnterpriseToken(long tokenId) {
+        StoredEnterpriseToken t = enterpriseTokens.get(tokenId);
+        if (t == null || t.revokedAt() != null) return false;
+        enterpriseTokens.put(tokenId, new StoredEnterpriseToken(
+                t.id(), t.orgId(), t.name(), t.prefix(), t.hash(), t.expiresAt(), t.createdAt(), t.lastUsedAt(), Instant.now()));
+        return true;
+    }
+
+    @Override
+    public synchronized Optional<EnterpriseOrg> findActiveEnterpriseOrgByToken(String tokenHash) {
+        Instant now = Instant.now();
+        for (StoredEnterpriseToken t : enterpriseTokens.values()) {
+            if (!t.hash().equals(tokenHash)) continue;
+            if (t.revokedAt() != null) return Optional.empty();
+            if (t.expiresAt() != null && !t.expiresAt().isAfter(now)) return Optional.empty();
+            EnterpriseOrg org = enterpriseOrgs.get(t.orgId());
+            if (org == null || !org.isActive()) return Optional.empty();
+            enterpriseTokens.put(t.id(), new StoredEnterpriseToken(
+                    t.id(), t.orgId(), t.name(), t.prefix(), t.hash(), t.expiresAt(), t.createdAt(), now, null));
+            return Optional.of(org);
+        }
+        return Optional.empty();
+    }
+
+    @Override
+    public synchronized boolean setPluginVisibility(String pluginId, String visibility, Long orgId) {
+        StoredPlugin p = plugins.get(pluginId);
+        if (p == null) return false;
+        p.visibility = visibility == null || visibility.isBlank() ? "PUBLIC" : visibility.trim().toUpperCase(Locale.ROOT);
+        p.orgId = orgId;
+        return true;
+    }
+
+    @Override
+    public synchronized String getPluginVisibility(String pluginId) {
+        StoredPlugin p = plugins.get(pluginId);
+        return p != null ? p.visibility : "PUBLIC";
+    }
+
+    @Override
+    public synchronized Long getPluginOrgId(String pluginId) {
+        StoredPlugin p = plugins.get(pluginId);
+        return p != null ? p.orgId : null;
+    }
+
+    @Override
+    public synchronized boolean setRecipeVisibility(String recipeName, String visibility, Long orgId) {
+        StoredRecipe r = recipes.get(recipeName);
+        if (r == null) return false;
+        r.visibility = visibility == null || visibility.isBlank() ? "PUBLIC" : visibility.trim().toUpperCase(Locale.ROOT);
+        r.orgId = orgId;
+        return true;
+    }
+
+    @Override
+    public synchronized String getRecipeVisibility(String recipeName) {
+        StoredRecipe r = recipes.get(recipeName);
+        return r != null ? r.visibility : "PUBLIC";
+    }
+
+    @Override
+    public synchronized Long getRecipeOrgId(String recipeName) {
+        StoredRecipe r = recipes.get(recipeName);
+        return r != null ? r.orgId : null;
     }
 }

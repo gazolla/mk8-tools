@@ -1263,6 +1263,267 @@ public class PostgresRegistryRepository implements RegistryRepository {
         }
     }
 
+    // ── Enterprise Private Registry ──────────────────────────────────────────
+
+    @Override
+    public EnterpriseOrg createEnterpriseOrg(String slug, String name, String tier, Instant expiresAt) {
+        String sql = """
+                INSERT INTO enterprise_orgs (slug, name, tier, status, expires_at)
+                VALUES (?, ?, ?, 'active', ?)
+                RETURNING id, slug, name, tier, status, expires_at, created_at
+                """;
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, slug.trim().toLowerCase(java.util.Locale.ROOT));
+            ps.setString(2, name.trim());
+            ps.setString(3, (tier == null || tier.isBlank()) ? "pilot" : tier.trim().toLowerCase(java.util.Locale.ROOT));
+            if (expiresAt != null) ps.setTimestamp(4, Timestamp.from(expiresAt)); else ps.setNull(4, Types.TIMESTAMP_WITH_TIMEZONE);
+            try (ResultSet rs = ps.executeQuery()) {
+                rs.next();
+                return mapEnterpriseOrg(rs);
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Failed to create enterprise org", e);
+        }
+    }
+
+    @Override
+    public List<EnterpriseOrg> listEnterpriseOrgs() {
+        String sql = "SELECT id, slug, name, tier, status, expires_at, created_at FROM enterprise_orgs ORDER BY created_at DESC";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            List<EnterpriseOrg> out = new ArrayList<>();
+            while (rs.next()) out.add(mapEnterpriseOrg(rs));
+            return out;
+        } catch (SQLException e) {
+            throw new IllegalStateException("Failed to list enterprise orgs", e);
+        }
+    }
+
+    @Override
+    public Optional<EnterpriseOrg> findEnterpriseOrgById(long id) {
+        String sql = "SELECT id, slug, name, tier, status, expires_at, created_at FROM enterprise_orgs WHERE id = ?";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, id);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? Optional.of(mapEnterpriseOrg(rs)) : Optional.empty();
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Failed to find enterprise org", e);
+        }
+    }
+
+    @Override
+    public boolean updateEnterpriseOrg(long id, String status, String tier, Instant expiresAt) {
+        String sql = """
+                UPDATE enterprise_orgs
+                SET status = COALESCE(NULLIF(?, ''), status),
+                    tier = COALESCE(NULLIF(?, ''), tier),
+                    expires_at = COALESCE(?, expires_at)
+                WHERE id = ?
+                """;
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, status == null ? "" : status.trim().toLowerCase(java.util.Locale.ROOT));
+            ps.setString(2, tier == null ? "" : tier.trim().toLowerCase(java.util.Locale.ROOT));
+            if (expiresAt != null) ps.setTimestamp(3, Timestamp.from(expiresAt)); else ps.setNull(3, Types.TIMESTAMP_WITH_TIMEZONE);
+            ps.setLong(4, id);
+            return ps.executeUpdate() == 1;
+        } catch (SQLException e) {
+            throw new IllegalStateException("Failed to update enterprise org", e);
+        }
+    }
+
+    @Override
+    public EnterpriseToken createEnterpriseToken(long orgId, String name, String prefix, String tokenHash, Instant expiresAt) {
+        String sql = """
+                INSERT INTO enterprise_tokens (org_id, name, prefix, token_hash, expires_at)
+                VALUES (?, ?, ?, ?, ?)
+                RETURNING id, org_id, name, prefix, expires_at, created_at, last_used_at, revoked_at
+                """;
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, orgId);
+            ps.setString(2, name.trim());
+            ps.setString(3, prefix);
+            ps.setString(4, tokenHash);
+            if (expiresAt != null) ps.setTimestamp(5, Timestamp.from(expiresAt)); else ps.setNull(5, Types.TIMESTAMP_WITH_TIMEZONE);
+            try (ResultSet rs = ps.executeQuery()) {
+                rs.next();
+                return mapEnterpriseToken(rs);
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Failed to create enterprise token", e);
+        }
+    }
+
+    @Override
+    public List<EnterpriseToken> listEnterpriseTokens(long orgId) {
+        String sql = "SELECT id, org_id, name, prefix, expires_at, created_at, last_used_at, revoked_at FROM enterprise_tokens WHERE org_id = ? ORDER BY created_at DESC";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, orgId);
+            try (ResultSet rs = ps.executeQuery()) {
+                List<EnterpriseToken> out = new ArrayList<>();
+                while (rs.next()) out.add(mapEnterpriseToken(rs));
+                return out;
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Failed to list enterprise tokens", e);
+        }
+    }
+
+    @Override
+    public boolean revokeEnterpriseToken(long tokenId) {
+        String sql = "UPDATE enterprise_tokens SET revoked_at = NOW() WHERE id = ? AND revoked_at IS NULL";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, tokenId);
+            return ps.executeUpdate() == 1;
+        } catch (SQLException e) {
+            throw new IllegalStateException("Failed to revoke enterprise token", e);
+        }
+    }
+
+    @Override
+    public Optional<EnterpriseOrg> findActiveEnterpriseOrgByToken(String tokenHash) {
+        String sql = """
+                SELECT o.id, o.slug, o.name, o.tier, o.status, o.expires_at, o.created_at, t.id AS token_id
+                FROM enterprise_tokens t
+                JOIN enterprise_orgs o ON o.id = t.org_id
+                WHERE t.token_hash = ?
+                  AND t.revoked_at IS NULL
+                  AND (t.expires_at IS NULL OR t.expires_at > NOW())
+                  AND LOWER(o.status) = 'active'
+                  AND (o.expires_at IS NULL OR o.expires_at > NOW())
+                """;
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, tokenHash);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) return Optional.empty();
+                EnterpriseOrg org = mapEnterpriseOrg(rs);
+                long tid = rs.getLong("token_id");
+                try (PreparedStatement upd = conn.prepareStatement("UPDATE enterprise_tokens SET last_used_at = NOW() WHERE id = ?")) {
+                    upd.setLong(1, tid);
+                    upd.executeUpdate();
+                }
+                return Optional.of(org);
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Failed to lookup enterprise token", e);
+        }
+    }
+
+    @Override
+    public boolean setPluginVisibility(String pluginId, String visibility, Long orgId) {
+        String sql = "UPDATE plugins SET visibility = ?, org_id = ? WHERE id = ?";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, visibility == null || visibility.isBlank() ? "PUBLIC" : visibility.trim().toUpperCase(java.util.Locale.ROOT));
+            if (orgId != null) ps.setLong(2, orgId); else ps.setNull(2, Types.BIGINT);
+            ps.setString(3, pluginId);
+            return ps.executeUpdate() == 1;
+        } catch (SQLException e) {
+            throw new IllegalStateException("Failed to update plugin visibility", e);
+        }
+    }
+
+    @Override
+    public String getPluginVisibility(String pluginId) {
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement("SELECT visibility FROM plugins WHERE id = ?")) {
+            ps.setString(1, pluginId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() && rs.getString(1) != null ? rs.getString(1) : "PUBLIC";
+            }
+        } catch (SQLException e) {
+            return "PUBLIC";
+        }
+    }
+
+    @Override
+    public Long getPluginOrgId(String pluginId) {
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement("SELECT org_id FROM plugins WHERE id = ?")) {
+            ps.setString(1, pluginId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) return null;
+                long v = rs.getLong(1);
+                return rs.wasNull() ? null : v;
+            }
+        } catch (SQLException e) {
+            return null;
+        }
+    }
+
+    @Override
+    public boolean setRecipeVisibility(String recipeName, String visibility, Long orgId) {
+        String sql = "UPDATE recipes SET visibility = ?, org_id = ? WHERE name = ?";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, visibility == null || visibility.isBlank() ? "PUBLIC" : visibility.trim().toUpperCase(java.util.Locale.ROOT));
+            if (orgId != null) ps.setLong(2, orgId); else ps.setNull(2, Types.BIGINT);
+            ps.setString(3, recipeName);
+            return ps.executeUpdate() == 1;
+        } catch (SQLException e) {
+            throw new IllegalStateException("Failed to update recipe visibility", e);
+        }
+    }
+
+    @Override
+    public String getRecipeVisibility(String recipeName) {
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement("SELECT visibility FROM recipes WHERE name = ?")) {
+            ps.setString(1, recipeName);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() && rs.getString(1) != null ? rs.getString(1) : "PUBLIC";
+            }
+        } catch (SQLException e) {
+            return "PUBLIC";
+        }
+    }
+
+    @Override
+    public Long getRecipeOrgId(String recipeName) {
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement("SELECT org_id FROM recipes WHERE name = ?")) {
+            ps.setString(1, recipeName);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) return null;
+                long v = rs.getLong(1);
+                return rs.wasNull() ? null : v;
+            }
+        } catch (SQLException e) {
+            return null;
+        }
+    }
+
+    private static EnterpriseOrg mapEnterpriseOrg(ResultSet rs) throws SQLException {
+        Timestamp exp = rs.getTimestamp("expires_at");
+        Timestamp created = rs.getTimestamp("created_at");
+        return new EnterpriseOrg(
+                rs.getLong("id"), rs.getString("slug"), rs.getString("name"),
+                rs.getString("tier"), rs.getString("status"),
+                exp != null ? exp.toInstant() : null,
+                created != null ? created.toInstant() : Instant.now());
+    }
+
+    private static EnterpriseToken mapEnterpriseToken(ResultSet rs) throws SQLException {
+        Timestamp exp = rs.getTimestamp("expires_at");
+        Timestamp created = rs.getTimestamp("created_at");
+        Timestamp lastUsed = rs.getTimestamp("last_used_at");
+        Timestamp revoked = rs.getTimestamp("revoked_at");
+        return new EnterpriseToken(
+                rs.getLong("id"), rs.getLong("org_id"), rs.getString("name"), rs.getString("prefix"),
+                exp != null ? exp.toInstant() : null,
+                created != null ? created.toInstant() : Instant.now(),
+                lastUsed != null ? lastUsed.toInstant() : null,
+                revoked != null ? revoked.toInstant() : null);
+    }
+
     private static long queryLong(Connection conn, String sql) throws SQLException {
         try (PreparedStatement ps = conn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {

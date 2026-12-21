@@ -218,4 +218,32 @@ public final class Models {
             return val == null || val.isBlank() ? null : val.trim();
         }
     }
+
+    /** Enterprise customer or partner organization for Private Registry access. */
+    public record EnterpriseOrg(
+            long id,
+            String slug,
+            String name,
+            String tier,
+            String status,
+            Instant expiresAt,
+            Instant createdAt
+    ) {
+        public boolean isActive() {
+            return "active".equalsIgnoreCase(status)
+                    && (expiresAt == null || expiresAt.isAfter(Instant.now()));
+        }
+    }
+
+    /** Organization-scoped Bearer token ({@code mk8e_...}) metadata (never the raw secret). */
+    public record EnterpriseToken(
+            long id,
+            long orgId,
+            String name,
+            String prefix,
+            Instant expiresAt,
+            Instant createdAt,
+            Instant lastUsedAt,
+            Instant revokedAt
+    ) {}
 }

@@ -120,4 +120,50 @@ public interface RegistryRepository {
     boolean updateApiTokenAdmin(long tokenId, String name, boolean revoked);
 
     boolean deleteApiTokenAdmin(long tokenId);
+
+    // ── Enterprise Private Registry (orgs, mk8e_ tokens, visibility) ─────────
+
+    default EnterpriseOrg createEnterpriseOrg(String slug, String name, String tier, java.time.Instant expiresAt) {
+        throw new UnsupportedOperationException("Enterprise orgs not supported");
+    }
+
+    default List<EnterpriseOrg> listEnterpriseOrgs() { return List.of(); }
+
+    default Optional<EnterpriseOrg> findEnterpriseOrgById(long id) { return Optional.empty(); }
+
+    default boolean updateEnterpriseOrg(long id, String status, String tier, java.time.Instant expiresAt) { return false; }
+
+    default EnterpriseToken createEnterpriseToken(long orgId, String name, String prefix, String tokenHash, java.time.Instant expiresAt) {
+        throw new UnsupportedOperationException("Enterprise tokens not supported");
+    }
+
+    default List<EnterpriseToken> listEnterpriseTokens(long orgId) { return List.of(); }
+
+    default boolean revokeEnterpriseToken(long tokenId) { return false; }
+
+    /** Active organization owning a live, non-revoked, non-expired {@code mk8e_} token hash. */
+    default Optional<EnterpriseOrg> findActiveEnterpriseOrgByToken(String tokenHash) { return Optional.empty(); }
+
+    default boolean setPluginVisibility(String pluginId, String visibility, Long orgId) { return false; }
+
+    default String getPluginVisibility(String pluginId) { return "PUBLIC"; }
+
+    default Long getPluginOrgId(String pluginId) { return null; }
+
+    default boolean setRecipeVisibility(String recipeName, String visibility, Long orgId) { return false; }
+
+    default String getRecipeVisibility(String recipeName) { return "PUBLIC"; }
+
+    default Long getRecipeOrgId(String recipeName) { return null; }
+
+    /** Visibility check: PUBLIC is always visible; ENTERPRISE requires any active org; PRIVATE_ORG requires matching orgId. */
+    static boolean isVisibleTo(String visibility, Long itemOrgId, Optional<EnterpriseOrg> callerOrg) {
+        if (visibility == null || "PUBLIC".equalsIgnoreCase(visibility)) return true;
+        if (callerOrg == null || callerOrg.isEmpty() || !callerOrg.get().isActive()) return false;
+        if ("ENTERPRISE".equalsIgnoreCase(visibility)) return true;
+        if ("PRIVATE_ORG".equalsIgnoreCase(visibility)) {
+            return itemOrgId != null && itemOrgId.equals(callerOrg.get().id());
+        }
+        return false;
+    }
 }
