@@ -390,17 +390,26 @@ jbang mk8 recipes</code></pre>
                       </a>
                       <div class="header-actions">
                         <nav class="site-nav" aria-label="Enterprise">
-                          <ul class="site-menu" style="display:flex;gap:1rem;list-style:none;margin:0;padding:0;">
+                          <button class="menu-button" type="button" popovertarget="site-menu" popovertargetaction="toggle" aria-controls="site-menu">
+                            <span aria-hidden="true">☰</span>
+                            <span>Menu</span>
+                          </button>
+                          <ul id="site-menu" class="site-menu" popover="auto">
                             <li><a href="/enterprise"%s>%s</a></li>
                             <li><a href="/enterprise/use-cases"%s>%s</a></li>
                             <li><a href="/enterprise/compliance"%s>Compliance</a></li>
                             <li><a href="/enterprise/plans"%s>%s</a></li>
                             <li><a href="/enterprise/contact"%s>%s</a></li>
                             <li><a href="/enterprise/portal"%s>Portal</a></li>
-                            <li><a href="/">← OSS Registry</a></li>
+                            <li><a href="/">OSS</a></li>
                           </ul>
                         </nav>
                         %s
+                        <button id="theme-toggle" class="theme-toggle" type="button" aria-label="%s">
+                          <span class="theme-icon-light" aria-hidden="true">🌙</span>
+                          <span class="theme-icon-dark" aria-hidden="true">☀️</span>
+                          <span class="visually-hidden">%s</span>
+                        </button>
                       </div>
                     </div>
                   </header>
@@ -428,6 +437,8 @@ jbang mk8 recipes</code></pre>
                 current(activePath, "/enterprise/contact"), t(lang, "Contact", "Contato"),
                 current(activePath, "/enterprise/portal"),
                 langSwitch,
+                t(lang, "Toggle light/dark theme", "Alternar tema claro/escuro"),
+                t(lang, "Toggle theme", "Alternar tema"),
                 mainContent,
                 t(lang, "Security", "Segurança"),
                 t(lang, "Privacy", "Privacidade"),
@@ -740,6 +751,9 @@ export MK8_LICENSE_PUBKEY=&lt;base64-ed25519-pub&gt;</code></pre>
     private void renderPortal(Context ctx, EnterpriseOrg org, String title, String activePath, Lang lang, String mainContent) {
         String nonce = ctx.attribute("cspNonce");
         if (nonce == null) nonce = "";
+        String langSwitch = lang == Lang.PT
+                ? "<a class=\"lang-toggle\" href=\"/lang/en\" hreflang=\"en\" aria-label=\"Switch language to English\">EN</a>"
+                : "<a class=\"lang-toggle\" href=\"/lang/pt\" hreflang=\"pt-BR\" aria-label=\"Mudar idioma para Português\">PT</a>";
         String html = """
                 <!DOCTYPE html>
                 <html lang="%s">
@@ -759,23 +773,39 @@ export MK8_LICENSE_PUBKEY=&lt;base64-ed25519-pub&gt;</code></pre>
                     <div class="header-inner">
                       <a class="site-logo" href="/enterprise/portal">
                         <img class="logo-icon" src="/favicon.svg" alt="" width="28" height="28">
-                        <span>Enterprise Portal · <strong>%s</strong></span>
+                        <span>Portal · <strong>%s</strong></span>
                       </a>
                       <div class="header-actions">
                         <nav class="site-nav" aria-label="Enterprise Portal">
-                          <ul class="site-menu" style="display:flex;gap:1rem;list-style:none;margin:0;padding:0;align-items:center;">
+                          <button class="menu-button" type="button" popovertarget="site-menu" popovertargetaction="toggle" aria-controls="site-menu">
+                            <span aria-hidden="true">☰</span>
+                            <span>Menu</span>
+                          </button>
+                          <ul id="site-menu" class="site-menu" popover="auto">
                             <li><a href="/enterprise/portal"%s>Dashboard</a></li>
                             <li><a href="/enterprise/portal/modules"%s>Modules</a></li>
                             <li><a href="/enterprise/portal/tokens"%s>Tokens</a></li>
-                            <li><a href="/enterprise/portal/compliance-pack"%s>Compliance Pack</a></li>
+                            <li><a href="/enterprise/portal/compliance-pack"%s>Compliance</a></li>
                             <li><a href="/enterprise/portal/academy"%s>Academy</a></li>
-                            <li><form action="/enterprise/logout" method="POST" style="margin:0;"><button class="nav-logout-btn" type="submit">Sign out</button></form></li>
+                            <li><form action="/enterprise/logout" method="POST" style="margin:0;"><button class="nav-logout-btn" type="submit">%s</button></form></li>
                           </ul>
                         </nav>
+                        %s
+                        <button id="theme-toggle" class="theme-toggle" type="button" aria-label="%s">
+                          <span class="theme-icon-light" aria-hidden="true">🌙</span>
+                          <span class="theme-icon-dark" aria-hidden="true">☀️</span>
+                          <span class="visually-hidden">%s</span>
+                        </button>
                       </div>
                     </div>
                   </header>
                   <main class="container">%s</main>
+                  <footer class="site-footer">
+                    <div class="container footer-inner">
+                      <span>MK8 Enterprise Portal · %s</span>
+                      <span><a href="/enterprise">Enterprise</a> · <a href="/">OSS Registry</a> · <a href="/security">%s</a></span>
+                    </div>
+                  </footer>
                   <script src="/js/app.js?v=%s" defer></script>
                 </body>
                 </html>
@@ -790,7 +820,13 @@ export MK8_LICENSE_PUBKEY=&lt;base64-ed25519-pub&gt;</code></pre>
                 current(activePath, "/enterprise/portal/tokens"),
                 current(activePath, "/enterprise/portal/compliance-pack"),
                 current(activePath, "/enterprise/portal/academy"),
+                t(lang, "Sign out", "Sair"),
+                langSwitch,
+                t(lang, "Toggle light/dark theme", "Alternar tema claro/escuro"),
+                t(lang, "Toggle theme", "Alternar tema"),
                 mainContent,
+                HtmlRenderer.esc(org.name()),
+                t(lang, "Security", "Segurança"),
                 HtmlRenderer.assetHash("/public/js/app.js")
         );
         ctx.html(html);
