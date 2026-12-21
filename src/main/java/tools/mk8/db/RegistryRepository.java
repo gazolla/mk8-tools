@@ -156,6 +156,16 @@ public interface RegistryRepository {
 
     default Long getRecipeOrgId(String recipeName) { return null; }
 
+    default EnterpriseMember addEnterpriseMember(long orgId, String githubUsername, String email, String role) {
+        throw new UnsupportedOperationException("Enterprise members not supported");
+    }
+
+    default List<EnterpriseMember> listEnterpriseMembers(long orgId) { return List.of(); }
+
+    default boolean removeEnterpriseMember(long memberId) { return false; }
+
+    default Optional<EnterpriseOrg> findActiveEnterpriseOrgForUsername(String githubUsername) { return Optional.empty(); }
+
     /** Visibility check: PUBLIC is always visible; ENTERPRISE requires any active org; PRIVATE_ORG requires matching orgId. */
     static boolean isVisibleTo(String visibility, Long itemOrgId, Optional<EnterpriseOrg> callerOrg) {
         if (visibility == null || "PUBLIC".equalsIgnoreCase(visibility)) return true;

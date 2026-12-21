@@ -767,4 +767,46 @@ public class InMemoryRegistryRepository implements RegistryRepository {
         StoredRecipe r = recipes.get(recipeName);
         return r != null ? r.orgId : null;
     }
+
+    private final AtomicLong enterpriseMemberSeq = new AtomicLong(1);
+    private final Map<Long, EnterpriseMember> enterpriseMembers = new ConcurrentHashMap<>();
+
+    @Override
+    public synchronized EnterpriseMember addEnterpriseMember(long orgId, String githubUsername, String email, String role) {
+        if (!enterpriseOrgs.containsKey(orgId)) throw new IllegalArgumentException("Unknown enterprise org: " + orgId);
+        long id = enterpriseMemberSeq.getAndIncrement();
+        EnterpriseMember m = new EnterpriseMember(
+                id, orgId,
+                githubUsername == null || githubUsername.isBlank() ? null : githubUsername.trim(),
+                email == null || email.isBlank() ? null : email.trim().toLowerCase(Locale.ROOT),
+                role == null || role.isBlank() ? "member" : role.trim().toLowerCase(Locale.ROOT),
+                Instant.now());
+        enterpriseMembers.put(id, m);
+        return m;
+    }
+
+    @Override
+    public synchronized List<EnterpriseMember> listEnterpriseMembers(long orgId) {
+        return enterpriseMembers.values().stream()
+                .filter(m -> m.orgId() == orgId)
+                .sorted(Comparator.comparing(EnterpriseMember::createdAt).reversed())
+                .toList();
+    }
+
+    @Override
+    public synchronized boolean removeEnterpriseMember(long memberId) {
+        return enterpriseMembers.remove(memberId) != null;
+    }
+
+    @Override
+    public synchronized Optional<EnterpriseOrg> findActiveEnterpriseOrgForUsername(String githubUsername) {
+        if (githubUsername == null || githubUsername.isBlank()) return Optional.empty();
+        for (EnterpriseMember m : enterpriseMembers.values()) {
+            if (m.githubUsername() != null && m.githubUsername().equalsIgnoreCase(githubUsername.trim())) {
+                EnterpriseOrg org = enterpriseOrgs.get(m.orgId());
+                if (org != null && org.isActive()) return Optional.of(org);
+            }
+        }
+        return Optional.empty();
+    }
 }

@@ -1501,6 +1501,88 @@ public class PostgresRegistryRepository implements RegistryRepository {
         }
     }
 
+    @Override
+    public EnterpriseMember addEnterpriseMember(long orgId, String githubUsername, String email, String role) {
+        String sql = """
+                INSERT INTO enterprise_members (org_id, github_username, email, role)
+                VALUES (?, ?, ?, ?)
+                RETURNING id, org_id, github_username, email, role, created_at
+                """;
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, orgId);
+            ps.setString(2, githubUsername == null || githubUsername.isBlank() ? null : githubUsername.trim());
+            ps.setString(3, email == null || email.isBlank() ? null : email.trim().toLowerCase(java.util.Locale.ROOT));
+            ps.setString(4, role == null || role.isBlank() ? "member" : role.trim().toLowerCase(java.util.Locale.ROOT));
+            try (ResultSet rs = ps.executeQuery()) {
+                rs.next();
+                return mapEnterpriseMember(rs);
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Failed to add enterprise member", e);
+        }
+    }
+
+    @Override
+    public List<EnterpriseMember> listEnterpriseMembers(long orgId) {
+        String sql = "SELECT id, org_id, github_username, email, role, created_at FROM enterprise_members WHERE org_id = ? ORDER BY created_at DESC";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, orgId);
+            try (ResultSet rs = ps.executeQuery()) {
+                List<EnterpriseMember> out = new ArrayList<>();
+                while (rs.next()) out.add(mapEnterpriseMember(rs));
+                return out;
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Failed to list enterprise members", e);
+        }
+    }
+
+    @Override
+    public boolean removeEnterpriseMember(long memberId) {
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement("DELETE FROM enterprise_members WHERE id = ?")) {
+            ps.setLong(1, memberId);
+            return ps.executeUpdate() == 1;
+        } catch (SQLException e) {
+            throw new IllegalStateException("Failed to remove enterprise member", e);
+        }
+    }
+
+    @Override
+    public Optional<EnterpriseOrg> findActiveEnterpriseOrgForUsername(String githubUsername) {
+        if (githubUsername == null || githubUsername.isBlank()) return Optional.empty();
+        String sql = """
+                SELECT o.id, o.slug, o.name, o.tier, o.status, o.expires_at, o.created_at
+                FROM enterprise_members m
+                JOIN enterprise_orgs o ON o.id = m.org_id
+                WHERE LOWER(m.github_username) = LOWER(?)
+                  AND LOWER(o.status) = 'active'
+                  AND (o.expires_at IS NULL OR o.expires_at > NOW())
+                ORDER BY o.id ASC
+                LIMIT 1
+                """;
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, githubUsername.trim());
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? Optional.of(mapEnterpriseOrg(rs)) : Optional.empty();
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Failed to lookup enterprise org by username", e);
+        }
+    }
+
+    private static EnterpriseMember mapEnterpriseMember(ResultSet rs) throws SQLException {
+        Timestamp created = rs.getTimestamp("created_at");
+        return new EnterpriseMember(
+                rs.getLong("id"), rs.getLong("org_id"),
+                rs.getString("github_username"), rs.getString("email"),
+                rs.getString("role"),
+                created != null ? created.toInstant() : Instant.now());
+    }
+
     private static EnterpriseOrg mapEnterpriseOrg(ResultSet rs) throws SQLException {
         Timestamp exp = rs.getTimestamp("expires_at");
         Timestamp created = rs.getTimestamp("created_at");

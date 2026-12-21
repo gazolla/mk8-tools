@@ -4,35 +4,62 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.javalin.Javalin;
 import io.javalin.http.Context;
+import io.javalin.http.Cookie;
 import io.javalin.http.HttpStatus;
+import io.javalin.http.SameSite;
 import tools.mk8.config.AppConfig;
 import tools.mk8.db.RegistryRepository;
-import tools.mk8.model.Models.EnterpriseOrg;
-import tools.mk8.model.Models.EnterpriseToken;
+import tools.mk8.model.Models.*;
 import tools.mk8.service.ApiTokens;
+import tools.mk8.service.PluginService;
+import tools.mk8.service.RecipeService;
+import tools.mk8.service.SessionService;
 import tools.mk8.ui.HtmlRenderer;
 import tools.mk8.ui.HtmlRenderer.Lang;
 
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Instant;
+import java.util.Base64;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
- * Enterprise public B2B sub-landing (/enterprise/*) and ADMIN_TOKEN-protected
- * Private Registry management API (/api/admin/enterprise/*).
+ * Enterprise public B2B sub-landing (/enterprise/*), authenticated Customer/Partner Portal
+ * (/enterprise/portal/*), and ADMIN_TOKEN-protected Private Registry management API (/api/admin/enterprise/*).
  */
 public class EnterpriseRoutes {
+
+    public static final String ENT_SESSION_COOKIE = "mk8_ent_session";
 
     private final AppConfig config;
     private final RegistryRepository repository;
     private final ObjectMapper mapper;
+    private final AuthRoutes authRoutes;
+    private final SessionService sessionService;
+    private final PluginService pluginService;
+    private final RecipeService recipeService;
 
-    public EnterpriseRoutes(AppConfig config, RegistryRepository repository, ObjectMapper mapper) {
+    public EnterpriseRoutes(
+            AppConfig config,
+            RegistryRepository repository,
+            ObjectMapper mapper,
+            AuthRoutes authRoutes,
+            SessionService sessionService,
+            PluginService pluginService,
+            RecipeService recipeService
+    ) {
         this.config = config;
         this.repository = repository;
         this.mapper = mapper;
+        this.authRoutes = authRoutes;
+        this.sessionService = sessionService;
+        this.pluginService = pluginService;
+        this.recipeService = recipeService;
     }
 
     public void register(Javalin app) {
@@ -43,7 +70,21 @@ public class EnterpriseRoutes {
         app.get("/enterprise/plans", this::plansPage);
         app.get("/enterprise/contact", this::contactPage);
 
-        // Admin API for Enterprise orgs, mk8e_ tokens, and visibility (ADMIN_TOKEN protected)
+        // Enterprise Portal auth & protected customer/partner pages
+        app.before("/enterprise/portal", ctx -> { ctx.header("Cache-Control", "no-store"); ctx.header("Pragma", "no-cache"); });
+        app.before("/enterprise/portal/*", ctx -> { ctx.header("Cache-Control", "no-store"); ctx.header("Pragma", "no-cache"); });
+        app.get("/enterprise/login", this::portalLoginPage);
+        app.post("/enterprise/login", this::handlePortalLogin);
+        app.post("/enterprise/logout", this::handlePortalLogout);
+        app.get("/enterprise/portal", this::portalDashboard);
+        app.get("/enterprise/portal/modules", this::portalModules);
+        app.get("/enterprise/portal/tokens", this::portalTokens);
+        app.post("/enterprise/portal/tokens", this::portalCreateToken);
+        app.post("/enterprise/portal/tokens/{id}/revoke", this::portalRevokeToken);
+        app.get("/enterprise/portal/compliance-pack", this::portalCompliancePack);
+        app.get("/enterprise/portal/academy", this::portalAcademy);
+
+        // Admin API for Enterprise orgs, members, mk8e_ tokens, and visibility (ADMIN_TOKEN protected)
         app.before("/api/admin/enterprise/*", ctx -> {
             ctx.header("Cache-Control", "no-store");
             ctx.header("Pragma", "no-cache");
@@ -51,6 +92,9 @@ public class EnterpriseRoutes {
         app.get("/api/admin/enterprise/orgs", this::listOrgs);
         app.post("/api/admin/enterprise/orgs", this::createOrg);
         app.put("/api/admin/enterprise/orgs/{id}", this::updateOrg);
+        app.get("/api/admin/enterprise/orgs/{id}/members", this::listOrgMembers);
+        app.post("/api/admin/enterprise/orgs/{id}/members", this::addOrgMember);
+        app.delete("/api/admin/enterprise/members/{id}", this::removeOrgMember);
         app.get("/api/admin/enterprise/orgs/{id}/tokens", this::listOrgTokens);
         app.post("/api/admin/enterprise/orgs/{id}/tokens", this::createOrgToken);
         app.post("/api/admin/enterprise/tokens/{id}/revoke", this::revokeOrgToken);
@@ -352,6 +396,7 @@ jbang mk8 recipes</code></pre>
                             <li><a href="/enterprise/compliance"%s>Compliance</a></li>
                             <li><a href="/enterprise/plans"%s>%s</a></li>
                             <li><a href="/enterprise/contact"%s>%s</a></li>
+                            <li><a href="/enterprise/portal"%s>Portal</a></li>
                             <li><a href="/">← OSS Registry</a></li>
                           </ul>
                         </nav>
@@ -381,6 +426,7 @@ jbang mk8 recipes</code></pre>
                 current(activePath, "/enterprise/compliance"),
                 current(activePath, "/enterprise/plans"), t(lang, "Plans", "Planos"),
                 current(activePath, "/enterprise/contact"), t(lang, "Contact", "Contato"),
+                current(activePath, "/enterprise/portal"),
                 langSwitch,
                 mainContent,
                 t(lang, "Security", "Segurança"),
@@ -389,6 +435,396 @@ jbang mk8 recipes</code></pre>
                 HtmlRenderer.assetHash("/public/js/app.js")
         );
         ctx.html(html);
+    }
+
+    // ── Enterprise Portal (Authenticated Customer/Partner Area) ──────────────
+
+    private Optional<EnterpriseOrg> currentPortalOrg(Context ctx) {
+        // 1. Check signed Enterprise session cookie (set via mk8e_ org token login)
+        String rawCookie = ctx.cookie(ENT_SESSION_COOKIE);
+        Long orgId = verifyOrgCookie(rawCookie);
+        if (orgId != null) {
+            Optional<EnterpriseOrg> org = repository.findEnterpriseOrgById(orgId).filter(EnterpriseOrg::isActive);
+            if (org.isPresent()) return org;
+        }
+        // 2. Fallback: GitHub OAuth session mapped to an active EnterpriseOrg member
+        if (authRoutes != null) {
+            Optional<SessionService.SessionUser> user = authRoutes.currentUser(ctx);
+            if (user.isPresent()) {
+                return repository.findActiveEnterpriseOrgForUsername(user.get().username());
+            }
+        }
+        return Optional.empty();
+    }
+
+    private void portalLoginPage(Context ctx) {
+        if (currentPortalOrg(ctx).isPresent()) {
+            ctx.redirect("/enterprise/portal");
+            return;
+        }
+        Lang lang = resolveLang(ctx);
+        String err = ctx.queryParam("error");
+        String errHtml = (err != null && !err.isBlank())
+                ? "<p class=\"card\" style=\"border-color:#dc2626;color:#dc2626;\">" + HtmlRenderer.esc(err) + "</p>"
+                : "";
+        String body = """
+                <section style="max-width:520px;margin:2rem auto;">
+                  <h1>%s</h1>
+                  <p class="lead">%s</p>
+                  %s
+                  <form class="card" action="/enterprise/login" method="POST">
+                    <label for="token"><strong>%s</strong></label>
+                    <input id="token" name="token" type="password" required placeholder="mk8e_..." autocomplete="off"
+                           style="width:100%%;padding:0.65rem;margin:0.5rem 0 1rem;box-sizing:border-box;">
+                    <button class="btn btn-primary" type="submit">%s</button>
+                  </form>
+                  <p class="hint" style="margin-top:1rem;">%s <a href="/auth/github">%s</a>.</p>
+                </section>
+                """.formatted(
+                t(lang, "MK8 Enterprise Portal Login", "Acesso ao Portal MK8 Enterprise"),
+                t(lang, "Sign in with your organization's MK8_REGISTRY_TOKEN (mk8e_...) or a linked GitHub account.",
+                        "Entre com o MK8_REGISTRY_TOKEN (mk8e_...) da sua organização ou uma conta GitHub vinculada."),
+                errHtml,
+                t(lang, "Organization Token (mk8e_...)", "Token da Organização (mk8e_...)"),
+                t(lang, "Sign in to Enterprise Portal", "Entrar no Portal Enterprise"),
+                t(lang, "Member registered via GitHub?", "Membro registrado via GitHub?"),
+                t(lang, "Sign in with GitHub", "Entrar com GitHub")
+        );
+        renderEnterprise(ctx, t(lang, "Portal Login — MK8 Enterprise", "Login Portal — MK8 Enterprise"), "/enterprise/portal", lang, body);
+    }
+
+    private void handlePortalLogin(Context ctx) {
+        String token = ctx.formParam("token");
+        if (token == null) token = "";
+        token = token.trim();
+        Optional<EnterpriseOrg> org = ApiTokens.looksLikeEnterpriseToken(token)
+                ? repository.findActiveEnterpriseOrgByToken(ApiTokens.hash(token))
+                : Optional.empty();
+        if (org.isEmpty()) {
+            ctx.status(HttpStatus.UNAUTHORIZED).redirect("/enterprise/login?error=Invalid+or+expired+organization+token");
+            return;
+        }
+        String signed = signOrgCookie(org.get().id());
+        Cookie cookie = new Cookie(ENT_SESSION_COOKIE, signed, "/", 8 * 3600, config.isHttps(), 0, true);
+        cookie.setSameSite(SameSite.LAX);
+        ctx.cookie(cookie);
+        ctx.redirect("/enterprise/portal");
+    }
+
+    private void handlePortalLogout(Context ctx) {
+        ctx.removeCookie(ENT_SESSION_COOKIE, "/");
+        ctx.redirect("/enterprise");
+    }
+
+    private void portalDashboard(Context ctx) {
+        Optional<EnterpriseOrg> orgOpt = currentPortalOrg(ctx);
+        if (orgOpt.isEmpty()) { ctx.redirect("/enterprise/login"); return; }
+        EnterpriseOrg org = orgOpt.get();
+        Lang lang = resolveLang(ctx);
+        String exp = org.expiresAt() != null ? org.expiresAt().toString() : t(lang, "No expiration", "Sem expiração");
+        String body = """
+                <section>
+                  <h1>%s — %s</h1>
+                  <div class="grid">
+                    <article class="card">
+                      <h3>%s</h3>
+                      <p><strong>Slug:</strong> <code>%s</code><br>
+                         <strong>Tier:</strong> <code>%s</code><br>
+                         <strong>Status:</strong> <code>%s</code><br>
+                         <strong>%s:</strong> <code>%s</code></p>
+                    </article>
+                    <article class="card">
+                      <h3>%s</h3>
+                      <pre><code>export MK8_REGISTRY_URL=%s
+export MK8_REGISTRY_TOKEN=mk8e_...
+jbang mk8 recipes</code></pre>
+                    </article>
+                  </div>
+                </section>
+                """.formatted(
+                t(lang, "Enterprise Portal", "Portal Enterprise"), HtmlRenderer.esc(org.name()),
+                t(lang, "License &amp; Organization", "Licença e Organização"),
+                HtmlRenderer.esc(org.slug()), HtmlRenderer.esc(org.tier()), HtmlRenderer.esc(org.status()),
+                t(lang, "Valid until", "Válido até"), HtmlRenderer.esc(exp),
+                t(lang, "Private Registry Quickstart", "Quickstart do Private Registry"),
+                HtmlRenderer.esc(config.baseUrl())
+        );
+        renderPortal(ctx, org, t(lang, "Dashboard — MK8 Enterprise Portal", "Painel — Portal MK8 Enterprise"), "/enterprise/portal", lang, body);
+    }
+
+    private void portalModules(Context ctx) {
+        Optional<EnterpriseOrg> orgOpt = currentPortalOrg(ctx);
+        if (orgOpt.isEmpty()) { ctx.redirect("/enterprise/login"); return; }
+        EnterpriseOrg org = orgOpt.get();
+        Lang lang = resolveLang(ctx);
+
+        List<PluginSummary> entPlugins = pluginService.search(PluginFilter.normalized(null, null, null, null, "recent", 1, 100)).items().stream()
+                .filter(p -> !"PUBLIC".equalsIgnoreCase(repository.getPluginVisibility(p.id())))
+                .filter(p -> RegistryRepository.isVisibleTo(repository.getPluginVisibility(p.id()), repository.getPluginOrgId(p.id()), orgOpt))
+                .toList();
+        List<RecipeSummary> entRecipes = recipeService.search(null).stream()
+                .filter(r -> !"PUBLIC".equalsIgnoreCase(repository.getRecipeVisibility(r.name())))
+                .filter(r -> RegistryRepository.isVisibleTo(repository.getRecipeVisibility(r.name()), repository.getRecipeOrgId(r.name()), orgOpt))
+                .toList();
+
+        StringBuilder pRows = new StringBuilder();
+        for (PluginSummary p : entPlugins) {
+            pRows.append("<tr><th><code>").append(HtmlRenderer.esc(p.id())).append("</code></th>")
+                    .append("<td>").append(HtmlRenderer.esc(p.type())).append("</td>")
+                    .append("<td><code>").append(HtmlRenderer.esc(p.latestVersion())).append("</code></td>")
+                    .append("<td>").append(HtmlRenderer.esc(repository.getPluginVisibility(p.id()))).append("</td>")
+                    .append("<td>").append(HtmlRenderer.esc(p.description())).append("</td></tr>");
+        }
+        if (pRows.isEmpty()) {
+            pRows.append("<tr><td colspan=\"5\">").append(t(lang, "No private plugins published yet.", "Nenhum plugin privado publicado ainda.")).append("</td></tr>");
+        }
+
+        StringBuilder rRows = new StringBuilder();
+        for (RecipeSummary r : entRecipes) {
+            rRows.append("<tr><th><code>").append(HtmlRenderer.esc(r.name())).append("</code></th>")
+                    .append("<td><code>").append(HtmlRenderer.esc(r.latestVersion())).append("</code></td>")
+                    .append("<td>").append(HtmlRenderer.esc(repository.getRecipeVisibility(r.name()))).append("</td>")
+                    .append("<td>").append(HtmlRenderer.esc(r.description())).append("</td></tr>");
+        }
+        if (rRows.isEmpty()) {
+            rRows.append("<tr><td colspan=\"4\">").append(t(lang, "No private recipes published yet.", "Nenhuma receita privada publicada ainda.")).append("</td></tr>");
+        }
+
+        String body = """
+                <section>
+                  <h1>%s</h1>
+                  <h2>%s</h2>
+                  <div class="table-wrap"><table>
+                    <thead><tr><th>ID</th><th>Type</th><th>Version</th><th>Visibility</th><th>Description</th></tr></thead>
+                    <tbody>%s</tbody>
+                  </table></div>
+                  <h2 style="margin-top:1.5rem;">%s</h2>
+                  <div class="table-wrap"><table>
+                    <thead><tr><th>Recipe</th><th>Version</th><th>Visibility</th><th>Description</th></tr></thead>
+                    <tbody>%s</tbody>
+                  </table></div>
+                </section>
+                """.formatted(
+                t(lang, "Private Enterprise Modules &amp; Recipes", "Módulos e Receitas Privadas Enterprise"),
+                t(lang, "Enterprise Plugins", "Plugins Enterprise"), pRows.toString(),
+                t(lang, "Enterprise Recipes", "Receitas Enterprise"), rRows.toString()
+        );
+        renderPortal(ctx, org, t(lang, "Modules — MK8 Enterprise Portal", "Módulos — Portal MK8 Enterprise"), "/enterprise/portal/modules", lang, body);
+    }
+
+    private void portalTokens(Context ctx) {
+        Optional<EnterpriseOrg> orgOpt = currentPortalOrg(ctx);
+        if (orgOpt.isEmpty()) { ctx.redirect("/enterprise/login"); return; }
+        EnterpriseOrg org = orgOpt.get();
+        Lang lang = resolveLang(ctx);
+        String createdToken = ctx.queryParam("created");
+        String banner = (createdToken != null && !createdToken.isBlank())
+                ? "<article class=\"card\" style=\"border-color:#16a34a;\"><strong>"
+                  + t(lang, "New token created (copy now — shown once):", "Novo token criado (copie agora — exibido uma única vez):")
+                  + "</strong><pre><code>" + HtmlRenderer.esc(createdToken) + "</code></pre></article>"
+                : "";
+        StringBuilder rows = new StringBuilder();
+        for (EnterpriseToken t : repository.listEnterpriseTokens(org.id())) {
+            String status = t.revokedAt() != null ? "REVOKED" : "ACTIVE";
+            String action = t.revokedAt() != null ? ""
+                    : "<form action=\"/enterprise/portal/tokens/" + t.id() + "/revoke\" method=\"POST\" style=\"margin:0;\">"
+                      + "<button class=\"btn\" type=\"submit\">Revoke</button></form>";
+            rows.append("<tr><th>").append(HtmlRenderer.esc(t.name())).append("</th>")
+                    .append("<td><code>").append(HtmlRenderer.esc(t.prefix())).append("...</code></td>")
+                    .append("<td><code>").append(status).append("</code></td>")
+                    .append("<td>").append(action).append("</td></tr>");
+        }
+        String body = """
+                <section>
+                  <h1>%s</h1>
+                  %s
+                  <form class="card" action="/enterprise/portal/tokens" method="POST" style="margin:1rem 0;">
+                    <label for="name"><strong>%s</strong></label>
+                    <input id="name" name="name" type="text" required placeholder="prod-k8s-eu" style="padding:0.5rem;margin:0 0.5rem;">
+                    <button class="btn btn-primary" type="submit">%s</button>
+                  </form>
+                  <div class="table-wrap"><table>
+                    <thead><tr><th>Name</th><th>Prefix</th><th>Status</th><th>Action</th></tr></thead>
+                    <tbody>%s</tbody>
+                  </table></div>
+                </section>
+                """.formatted(
+                t(lang, "Organization Registry Tokens (mk8e_)", "Tokens do Private Registry (mk8e_)"),
+                banner,
+                t(lang, "Token label:", "Nome do token:"),
+                t(lang, "Create Token", "Criar Token"),
+                rows.toString()
+        );
+        renderPortal(ctx, org, t(lang, "Tokens — MK8 Enterprise Portal", "Tokens — Portal MK8 Enterprise"), "/enterprise/portal/tokens", lang, body);
+    }
+
+    private void portalCreateToken(Context ctx) {
+        Optional<EnterpriseOrg> orgOpt = currentPortalOrg(ctx);
+        if (orgOpt.isEmpty()) { ctx.redirect("/enterprise/login"); return; }
+        String name = ctx.formParam("name");
+        if (name == null || name.isBlank()) name = "portal-token";
+        String raw = ApiTokens.newEnterpriseToken();
+        repository.createEnterpriseToken(orgOpt.get().id(), name.trim(), ApiTokens.displayPrefix(raw), ApiTokens.hash(raw), orgOpt.get().expiresAt());
+        ctx.redirect("/enterprise/portal/tokens?created=" + java.net.URLEncoder.encode(raw, StandardCharsets.UTF_8));
+    }
+
+    private void portalRevokeToken(Context ctx) {
+        Optional<EnterpriseOrg> orgOpt = currentPortalOrg(ctx);
+        if (orgOpt.isEmpty()) { ctx.redirect("/enterprise/login"); return; }
+        long tokenId = Long.parseLong(ctx.pathParam("id"));
+        boolean owns = repository.listEnterpriseTokens(orgOpt.get().id()).stream().anyMatch(t -> t.id() == tokenId);
+        if (owns) repository.revokeEnterpriseToken(tokenId);
+        ctx.redirect("/enterprise/portal/tokens");
+    }
+
+    private void portalCompliancePack(Context ctx) {
+        Optional<EnterpriseOrg> orgOpt = currentPortalOrg(ctx);
+        if (orgOpt.isEmpty()) { ctx.redirect("/enterprise/login"); return; }
+        EnterpriseOrg org = orgOpt.get();
+        Lang lang = resolveLang(ctx);
+        String body = """
+                <section>
+                  <h1>%s</h1>
+                  <p class="lead">%s</p>
+                  <div class="grid">
+                    <article class="card">
+                      <h3>DORA &amp; EU AI Act Verification</h3>
+                      <p>%s</p>
+                      <pre><code>jbang scripts/VerifyAudit.java logs/audit-enterprise.jsonl</code></pre>
+                    </article>
+                    <article class="card">
+                      <h3>Offline Ed25519 License</h3>
+                      <p>%s</p>
+                      <pre><code>export MK8_ENTERPRISE_LICENSE=/etc/mk8/license.json
+export MK8_LICENSE_PUBKEY=&lt;base64-ed25519-pub&gt;</code></pre>
+                    </article>
+                  </div>
+                </section>
+                """.formatted(
+                t(lang, "CISO / DPO Compliance Pack", "Pacote de Compliance CISO / DPO"),
+                t(lang, "Technical controls and audit verification procedures for European regulatory review.",
+                        "Controles técnicos e procedimentos de verificação para auditorias regulatórias europeias."),
+                t(lang, "Verify tamper-evident SHA-256 hash-chain integrity offline at any time:",
+                        "Verifique a integridade da hash-chain SHA-256 offline a qualquer momento:"),
+                t(lang, "Air-gapped cryptographic license verification with zero outbound calls:",
+                        "Validação criptográfica air-gapped sem chamadas externas:")
+        );
+        renderPortal(ctx, org, t(lang, "Compliance Pack — MK8 Enterprise Portal", "Compliance Pack — Portal MK8 Enterprise"), "/enterprise/portal/compliance-pack", lang, body);
+    }
+
+    private void portalAcademy(Context ctx) {
+        Optional<EnterpriseOrg> orgOpt = currentPortalOrg(ctx);
+        if (orgOpt.isEmpty()) { ctx.redirect("/enterprise/login"); return; }
+        EnterpriseOrg org = orgOpt.get();
+        Lang lang = resolveLang(ctx);
+        String body = """
+                <section>
+                  <h1>MK8 Academy</h1>
+                  <p class="lead">%s</p>
+                  <div class="grid">
+                    <article class="card"><h3>Track 1–5: MK8 Core &amp; Plugins (EN/PT)</h3><p>%s</p></article>
+                    <article class="card"><h3>Track 6: MK8 Enterprise Architecture</h3><p>%s</p></article>
+                  </div>
+                </section>
+                """.formatted(
+                t(lang, "1-day enablement curriculum for enterprise Java teams and consultancy partners.",
+                        "Trilha de habilitação de 1 dia para times Java corporativos e consultorias parceiras."),
+                t(lang, "5 bilingual decks (118 slides) covering UDS microkernel, interceptors, Vault, recipes, and 99% zero-LLM patterns.",
+                        "5 decks bilíngues (118 slides) cobrindo microkernel UDS, interceptors, Vault, receitas e padrões 99% zero-LLM."),
+                t(lang, "No-fork EXTRA_SOURCES composition, Ed25519 licensing, AuditEnterprise hash-chain, and Private Registry operations.",
+                        "Composição sem fork via EXTRA_SOURCES, licença Ed25519, hash-chain AuditEnterprise e operação do Private Registry.")
+        );
+        renderPortal(ctx, org, t(lang, "MK8 Academy — Enterprise Portal", "MK8 Academy — Portal Enterprise"), "/enterprise/portal/academy", lang, body);
+    }
+
+    private void renderPortal(Context ctx, EnterpriseOrg org, String title, String activePath, Lang lang, String mainContent) {
+        String nonce = ctx.attribute("cspNonce");
+        if (nonce == null) nonce = "";
+        String html = """
+                <!DOCTYPE html>
+                <html lang="%s">
+                <head>
+                  <meta charset="utf-8">
+                  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+                  <meta name="color-scheme" content="light dark">
+                  <script nonce="%s">
+                    try { document.querySelector('meta[name="color-scheme"]').content = localStorage.getItem("color-scheme") ?? "light dark"; } catch (_) {}
+                  </script>
+                  <title>%s</title>
+                  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+                  <link rel="stylesheet" href="/css/app.css?v=%s">
+                </head>
+                <body>
+                  <header class="site-header">
+                    <div class="header-inner">
+                      <a class="site-logo" href="/enterprise/portal">
+                        <img class="logo-icon" src="/favicon.svg" alt="" width="28" height="28">
+                        <span>Enterprise Portal · <strong>%s</strong></span>
+                      </a>
+                      <div class="header-actions">
+                        <nav class="site-nav" aria-label="Enterprise Portal">
+                          <ul class="site-menu" style="display:flex;gap:1rem;list-style:none;margin:0;padding:0;align-items:center;">
+                            <li><a href="/enterprise/portal"%s>Dashboard</a></li>
+                            <li><a href="/enterprise/portal/modules"%s>Modules</a></li>
+                            <li><a href="/enterprise/portal/tokens"%s>Tokens</a></li>
+                            <li><a href="/enterprise/portal/compliance-pack"%s>Compliance Pack</a></li>
+                            <li><a href="/enterprise/portal/academy"%s>Academy</a></li>
+                            <li><form action="/enterprise/logout" method="POST" style="margin:0;"><button class="nav-logout-btn" type="submit">Sign out</button></form></li>
+                          </ul>
+                        </nav>
+                      </div>
+                    </div>
+                  </header>
+                  <main class="container">%s</main>
+                  <script src="/js/app.js?v=%s" defer></script>
+                </body>
+                </html>
+                """.formatted(
+                lang == Lang.PT ? "pt-BR" : "en",
+                HtmlRenderer.esc(nonce),
+                HtmlRenderer.esc(title),
+                HtmlRenderer.assetHash("/public/css/app.css"),
+                HtmlRenderer.esc(org.name()),
+                current(activePath, "/enterprise/portal"),
+                current(activePath, "/enterprise/portal/modules"),
+                current(activePath, "/enterprise/portal/tokens"),
+                current(activePath, "/enterprise/portal/compliance-pack"),
+                current(activePath, "/enterprise/portal/academy"),
+                mainContent,
+                HtmlRenderer.assetHash("/public/js/app.js")
+        );
+        ctx.html(html);
+    }
+
+    private String signOrgCookie(long orgId) {
+        String payload = orgId + "." + (Instant.now().getEpochSecond() + 8 * 3600);
+        String sig = hmacSha256(payload, config.sessionSecret());
+        return payload + "." + sig;
+    }
+
+    private Long verifyOrgCookie(String raw) {
+        if (raw == null || raw.isBlank()) return null;
+        String[] parts = raw.split("\\.");
+        if (parts.length != 3) return null;
+        try {
+            long orgId = Long.parseLong(parts[0]);
+            long exp = Long.parseLong(parts[1]);
+            if (exp < Instant.now().getEpochSecond()) return null;
+            String expected = hmacSha256(parts[0] + "." + parts[1], config.sessionSecret());
+            return constantTimeEquals(expected, parts[2]) ? orgId : null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static String hmacSha256(String data, String secret) {
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            return Base64.getUrlEncoder().withoutPadding().encodeToString(mac.doFinal(data.getBytes(StandardCharsets.UTF_8)));
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     // ── Admin Enterprise JSON API (ADMIN_TOKEN protected) ────────────────────
@@ -452,6 +888,43 @@ jbang mk8 recipes</code></pre>
         } catch (Exception e) {
             ctx.status(HttpStatus.BAD_REQUEST).json(Map.of("error", "Invalid request"));
         }
+    }
+
+    private void listOrgMembers(Context ctx) {
+        if (!requireAdmin(ctx)) return;
+        long orgId = Long.parseLong(ctx.pathParam("id"));
+        ctx.json(Map.of("items", repository.listEnterpriseMembers(orgId)));
+    }
+
+    private void addOrgMember(Context ctx) {
+        if (!requireAdmin(ctx)) return;
+        try {
+            long orgId = Long.parseLong(ctx.pathParam("id"));
+            JsonNode body = mapper.readTree(ctx.body());
+            String gh = body.path("githubUsername").asText("").trim();
+            String email = body.path("email").asText("").trim();
+            String role = body.path("role").asText("member").trim();
+            if (gh.isEmpty() && email.isEmpty()) {
+                ctx.status(HttpStatus.BAD_REQUEST).json(Map.of("error", "githubUsername or email is required"));
+                return;
+            }
+            EnterpriseMember m = repository.addEnterpriseMember(orgId, gh, email, role);
+            ctx.status(HttpStatus.CREATED).json(m);
+        } catch (IllegalArgumentException e) {
+            ctx.status(HttpStatus.NOT_FOUND).json(Map.of("error", e.getMessage()));
+        } catch (Exception e) {
+            ctx.status(HttpStatus.BAD_REQUEST).json(Map.of("error", "Invalid request"));
+        }
+    }
+
+    private void removeOrgMember(Context ctx) {
+        if (!requireAdmin(ctx)) return;
+        long id = Long.parseLong(ctx.pathParam("id"));
+        if (!repository.removeEnterpriseMember(id)) {
+            ctx.status(HttpStatus.NOT_FOUND).json(Map.of("error", "Member not found"));
+            return;
+        }
+        ctx.json(Map.of("deleted", true, "id", id));
     }
 
     private void listOrgTokens(Context ctx) {

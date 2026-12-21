@@ -134,4 +134,54 @@ class EnterpriseRoutesTest {
                 .header("Authorization", "Bearer " + rawToken).GET().build(), HttpResponse.BodyHandlers.ofString());
         assertEquals(404, afterRevoke.statusCode());
     }
+
+    @Test
+    void enterprisePortalRequiresAuthAndShowsPrivateModulesAfterTokenLogin() throws Exception {
+        Creator author = repo.upsertCreator(2L, "mk8team", "MK8 Team", "", "");
+        repo.publishPluginVersion(author.id(), "ent-iam", "system", "1.0.0", "Enterprise IAM", "",
+                List.of("enterprise"), List.of("system.iam"), "c".repeat(64), 100L, "iam.zip",
+                mapper.readTree("{\"id\":\"ent-iam\"}"), List.of("plugin.json"), "");
+        repo.setPluginVisibility("ent-iam", "ENTERPRISE", null);
+
+        var org = repo.createEnterpriseOrg("bank-ie", "Bank IE", "enterprise", null);
+        String rawToken = tools.mk8.service.ApiTokens.newEnterpriseToken();
+        repo.createEnterpriseToken(org.id(), "portal-init", tools.mk8.service.ApiTokens.displayPrefix(rawToken),
+                tools.mk8.service.ApiTokens.hash(rawToken), null);
+
+        // Unauthenticated /enterprise/portal redirects to /enterprise/login
+        HttpClient noRedirect = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build();
+        HttpResponse<String> unauth = noRedirect.send(HttpRequest.newBuilder(URI.create(baseUrl + "/enterprise/portal")).GET().build(), HttpResponse.BodyHandlers.ofString());
+        assertEquals(302, unauth.statusCode());
+        assertTrue(unauth.headers().firstValue("Location").orElse("").contains("/enterprise/login"));
+
+        // Login with valid mk8e_ token sets signed session cookie
+        HttpResponse<String> loginRes = noRedirect.send(HttpRequest.newBuilder(URI.create(baseUrl + "/enterprise/login"))
+                .header("Content-Type", "application/x-www-form-urlencoded")
+                .POST(HttpRequest.BodyPublishers.ofString("token=" + rawToken))
+                .build(), HttpResponse.BodyHandlers.ofString());
+        assertEquals(302, loginRes.statusCode());
+        String cookie = loginRes.headers().firstValue("Set-Cookie").orElse("");
+        assertTrue(cookie.contains("mk8_ent_session="));
+        String cookiePair = cookie.split(";", 2)[0];
+
+        // Authenticated portal pages render and show private modules
+        for (String path : List.of("/enterprise/portal", "/enterprise/portal/modules", "/enterprise/portal/tokens",
+                "/enterprise/portal/compliance-pack", "/enterprise/portal/academy")) {
+            HttpResponse<String> page = noRedirect.send(HttpRequest.newBuilder(URI.create(baseUrl + path))
+                    .header("Cookie", cookiePair).GET().build(), HttpResponse.BodyHandlers.ofString());
+            assertEquals(200, page.statusCode(), "Portal page " + path);
+        }
+        HttpResponse<String> mods = noRedirect.send(HttpRequest.newBuilder(URI.create(baseUrl + "/enterprise/portal/modules"))
+                .header("Cookie", cookiePair).GET().build(), HttpResponse.BodyHandlers.ofString());
+        assertTrue(mods.body().contains("ent-iam"), "Private module visible in portal");
+
+        // Admin member CRUD
+        HttpResponse<String> addMem = http.send(HttpRequest.newBuilder(URI.create(baseUrl + "/api/admin/enterprise/orgs/" + org.id() + "/members"))
+                .header("Authorization", "Bearer " + ADMIN_TOKEN)
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString("{\"githubUsername\":\"alice-ie\",\"email\":\"alice@bank.ie\",\"role\":\"admin\"}"))
+                .build(), HttpResponse.BodyHandlers.ofString());
+        assertEquals(201, addMem.statusCode());
+        assertTrue(repo.findActiveEnterpriseOrgForUsername("alice-ie").isPresent());
+    }
 }

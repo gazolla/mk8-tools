@@ -246,4 +246,14 @@ public final class Models {
             Instant lastUsedAt,
             Instant revokedAt
     ) {}
+
+    /** Human member authorized to access an organization's Enterprise Portal. */
+    public record EnterpriseMember(
+            long id,
+            long orgId,
+            String githubUsername,
+            String email,
+            String role,
+            Instant createdAt
+    ) {}
 }
