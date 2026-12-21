@@ -22,7 +22,8 @@ public record AppConfig(
         String cloudflareAnalyticsToken,
         String adminToken,
         String enterpriseBookingUrl,
-        String enterpriseContactEmail
+        String enterpriseContactEmail,
+        boolean enterpriseNavEnabled
 ) {
     private static final SecureRandom RANDOM = new SecureRandom();
 
@@ -43,7 +44,7 @@ public record AppConfig(
     ) {
         this(port, baseUrl, databaseUrl, sessionSecret, githubClientId, githubClientSecret,
                 s3Endpoint, s3Bucket, s3AccessKey, s3SecretKey, s3Region, localStorageDir,
-                cloudflareAnalyticsToken, "", "", "");
+                cloudflareAnalyticsToken, "", "", "", false);
     }
 
     public AppConfig(
@@ -64,7 +65,30 @@ public record AppConfig(
     ) {
         this(port, baseUrl, databaseUrl, sessionSecret, githubClientId, githubClientSecret,
                 s3Endpoint, s3Bucket, s3AccessKey, s3SecretKey, s3Region, localStorageDir,
-                cloudflareAnalyticsToken, adminToken, "", "");
+                cloudflareAnalyticsToken, adminToken, "", "", false);
+    }
+
+    public AppConfig(
+            int port,
+            String baseUrl,
+            String databaseUrl,
+            String sessionSecret,
+            String githubClientId,
+            String githubClientSecret,
+            String s3Endpoint,
+            String s3Bucket,
+            String s3AccessKey,
+            String s3SecretKey,
+            String s3Region,
+            String localStorageDir,
+            String cloudflareAnalyticsToken,
+            String adminToken,
+            String enterpriseBookingUrl,
+            String enterpriseContactEmail
+    ) {
+        this(port, baseUrl, databaseUrl, sessionSecret, githubClientId, githubClientSecret,
+                s3Endpoint, s3Bucket, s3AccessKey, s3SecretKey, s3Region, localStorageDir,
+                cloudflareAnalyticsToken, adminToken, enterpriseBookingUrl, enterpriseContactEmail, false);
     }
 
     public static AppConfig fromEnv() {
@@ -91,12 +115,13 @@ public record AppConfig(
         String adminToken = env("ADMIN_TOKEN", "");
         String enterpriseBookingUrl = env("ENTERPRISE_BOOKING_URL", "");
         String enterpriseContactEmail = env("ENTERPRISE_CONTACT_EMAIL", "");
+        boolean enterpriseNavEnabled = "true".equalsIgnoreCase(env("ENTERPRISE_NAV_ENABLED", "false"));
 
         return new AppConfig(
                 port, baseUrl, databaseUrl, sessionSecret,
                 githubClientId, githubClientSecret,
                 s3Endpoint, s3Bucket, s3AccessKey, s3SecretKey, s3Region, localStorageDir,
-                cloudflareAnalyticsToken, adminToken, enterpriseBookingUrl, enterpriseContactEmail
+                cloudflareAnalyticsToken, adminToken, enterpriseBookingUrl, enterpriseContactEmail, enterpriseNavEnabled
         );
     }
 

@@ -103,6 +103,7 @@ public class HtmlRenderer {
     }
 
     private final ObjectMapper mapper;
+    private final boolean enterpriseNavEnabled;
     private static final List<org.commonmark.Extension> MD_EXTENSIONS =
             List.of(org.commonmark.ext.gfm.tables.TablesExtension.create());
     private final Parser mdParser = Parser.builder().extensions(MD_EXTENSIONS).build();
@@ -113,7 +114,12 @@ public class HtmlRenderer {
             .build();
 
     public HtmlRenderer(ObjectMapper mapper) {
+        this(mapper, false);
+    }
+
+    public HtmlRenderer(ObjectMapper mapper, boolean enterpriseNavEnabled) {
         this.mapper = mapper;
+        this.enterpriseNavEnabled = enterpriseNavEnabled;
     }
 
     public String renderHome(PluginPage recent, SessionService.SessionUser user, Lang lang) {
@@ -1123,7 +1129,7 @@ Output: %s</code></pre>
                             <li><a href="/install"%s>%s</a></li>
                             <li><a href="/plugins"%s>Plugins</a></li>
                             <li><a href="/recipes"%s>%s</a></li>
-                            <li><a href="/enterprise"%s>Enterprise</a></li>
+                            %s
                             %s
                             <li><a href="/about"%s>%s</a></li>
                           </ul>
@@ -1162,7 +1168,7 @@ Output: %s</code></pre>
                 currentAttr(activePath, "/install"), t(lang, "Install", "Instalar"),
                 currentAttr(activePath, "/plugins"),
                 currentAttr(activePath, "/recipes"), t(lang, "Recipes", "Receitas"),
-                currentAttr(activePath, "/enterprise"),
+                enterpriseNavEnabled ? "<li><a href=\"/enterprise\"" + currentAttr(activePath, "/enterprise") + ">Enterprise</a></li>" : "",
                 authItem,
                 currentAttr(activePath, "/about"), t(lang, "About", "Sobre"),
                 langSwitch,

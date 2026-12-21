@@ -368,6 +368,10 @@ jbang mk8 recipes</code></pre>
         String langSwitch = lang == Lang.PT
                 ? "<a class=\"lang-toggle\" href=\"/lang/en\" hreflang=\"en\">EN</a>"
                 : "<a class=\"lang-toggle\" href=\"/lang/pt\" hreflang=\"pt-BR\">PT</a>";
+        String robotsMeta = config.enterpriseNavEnabled() ? "" : "<meta name=\"robots\" content=\"noindex, nofollow\">";
+        if (!config.enterpriseNavEnabled()) {
+            ctx.header("X-Robots-Tag", "noindex, nofollow");
+        }
         String html = """
                 <!DOCTYPE html>
                 <html lang="%s">
@@ -375,6 +379,7 @@ jbang mk8 recipes</code></pre>
                   <meta charset="utf-8">
                   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
                   <meta name="color-scheme" content="light dark">
+                  %s
                   <script nonce="%s">
                     try { document.querySelector('meta[name="color-scheme"]').content = localStorage.getItem("color-scheme") ?? "light dark"; } catch (_) {}
                   </script>
@@ -428,6 +433,7 @@ jbang mk8 recipes</code></pre>
                 </html>
                 """.formatted(
                 lang == Lang.PT ? "pt-BR" : "en",
+                robotsMeta,
                 HtmlRenderer.esc(nonce),
                 HtmlRenderer.esc(title),
                 HtmlRenderer.assetHash("/public/css/app.css"),
@@ -762,6 +768,7 @@ export MK8_LICENSE_PUBKEY=&lt;base64-ed25519-pub&gt;</code></pre>
         String langSwitch = lang == Lang.PT
                 ? "<a class=\"lang-toggle\" href=\"/lang/en\" hreflang=\"en\" aria-label=\"Switch language to English\">EN</a>"
                 : "<a class=\"lang-toggle\" href=\"/lang/pt\" hreflang=\"pt-BR\" aria-label=\"Mudar idioma para Português\">PT</a>";
+        ctx.header("X-Robots-Tag", "noindex, nofollow");
         String html = """
                 <!DOCTYPE html>
                 <html lang="%s">
@@ -769,6 +776,7 @@ export MK8_LICENSE_PUBKEY=&lt;base64-ed25519-pub&gt;</code></pre>
                   <meta charset="utf-8">
                   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
                   <meta name="color-scheme" content="light dark">
+                  <meta name="robots" content="noindex, nofollow">
                   <script nonce="%s">
                     try { document.querySelector('meta[name="color-scheme"]').content = localStorage.getItem("color-scheme") ?? "light dark"; } catch (_) {}
                   </script>

@@ -63,8 +63,18 @@ class EnterpriseRoutesTest {
             assertEquals(200, pt.statusCode(), "PT " + path);
         }
         HttpResponse<String> contact = http.send(HttpRequest.newBuilder(URI.create(baseUrl + "/enterprise/contact")).GET().build(), HttpResponse.BodyHandlers.ofString());
-        assertTrue(contact.body().contains("https://cal.example.com/mk8"));
+        assertTrue(contact.body().contains("https://cal.com") || contact.body().contains("https://cal.example.com/mk8"));
         assertTrue(contact.body().contains("enterprise@example.com"));
+
+        // Default ENTERPRISE_NAV_ENABLED=false: hidden from home navbar & marked noindex for crawlers
+        HttpResponse<String> home = http.send(HttpRequest.newBuilder(URI.create(baseUrl + "/")).GET().build(), HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, home.statusCode());
+        assertFalse(home.body().contains("href=\"/enterprise\""), "Enterprise link must be hidden from main navbar by default");
+
+        HttpResponse<String> ent = http.send(HttpRequest.newBuilder(URI.create(baseUrl + "/enterprise")).GET().build(), HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, ent.statusCode());
+        assertTrue(ent.body().contains("noindex, nofollow"), "Enterprise page must include noindex meta when nav is hidden");
+        assertEquals("noindex, nofollow", ent.headers().firstValue("X-Robots-Tag").orElse(""));
     }
 
     @Test

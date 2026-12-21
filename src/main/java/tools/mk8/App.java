@@ -97,7 +97,7 @@ public class App {
         PluginService pluginService = new PluginService(repository, storage, validator);
         RecipeService recipeService = new RecipeService(repository, mapper);
         RateLimiter rateLimiter = new RateLimiter();
-        HtmlRenderer renderer = new HtmlRenderer(mapper);
+        HtmlRenderer renderer = new HtmlRenderer(mapper, config.enterpriseNavEnabled());
         AdminHtmlRenderer adminRenderer = new AdminHtmlRenderer(mapper);
 
         AuthRoutes authRoutes = new AuthRoutes(config, repository, sessionService, rateLimiter, mapper);
