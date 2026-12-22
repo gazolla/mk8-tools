@@ -9,6 +9,7 @@ import io.javalin.http.SameSite;
 import io.javalin.http.UploadedFile;
 import tools.mk8.config.AppConfig;
 import tools.mk8.db.RegistryRepository;
+import tools.mk8.db.Viewer;
 import tools.mk8.model.Models.*;
 import tools.mk8.service.ApiTokens;
 import tools.mk8.service.PluginService;
@@ -151,9 +152,9 @@ public class AdminRoutes {
         List<AdminTokenView> tokens = repository.listAllApiTokens();
 
         PluginDetail editingPlugin = editPlugin != null && !editPlugin.isBlank()
-                ? pluginService.getDetail(editPlugin, null, false).orElse(null) : null;
+                ? pluginService.getDetail(editPlugin, null, false, Viewer.ADMIN).orElse(null) : null;
         RecipeDetail editingRecipe = editRecipe != null && !editRecipe.isBlank()
-                ? recipeService.find(editRecipe, null).orElse(null) : null;
+                ? recipeService.find(editRecipe, null, Viewer.ADMIN).orElse(null) : null;
         AdminCreatorView editingUserView = null;
         if (editUser != null && !editUser.isBlank()) {
             try {
@@ -319,7 +320,7 @@ public class AdminRoutes {
         try {
             String id = ctx.pathParam("id");
             boolean verified = Boolean.parseBoolean(ctx.formParam("verified"));
-            PluginDetail detail = pluginService.getDetail(id, null, false)
+            PluginDetail detail = pluginService.getDetail(id, null, false, Viewer.ADMIN)
                     .orElseThrow(() -> new IllegalArgumentException("Plugin not found"));
             long authorId = repository.findPluginAuthorId(id)
                     .orElseThrow(() -> new IllegalArgumentException("Author not found"));

@@ -143,8 +143,8 @@ class AdminTest {
             ));
             pluginService.publish(aliceId, zip1, "https://github.com/alice/demo", "v1");
             pluginService.publish(aliceId, zip2, "https://github.com/alice/demo", "v2");
-            var d1 = pluginService.getDetail("demo-tool", "1.0.0", false).orElseThrow();
-            var d2 = pluginService.getDetail("demo-tool", "1.1.0", false).orElseThrow();
+            var d1 = pluginService.getDetail("demo-tool", "1.0.0", false, tools.mk8.db.Viewer.ADMIN).orElseThrow();
+            var d2 = pluginService.getDetail("demo-tool", "1.1.0", false, tools.mk8.db.Viewer.ADMIN).orElseThrow();
             assertTrue(storage.get(d1.version().storageKey()).isPresent());
             assertTrue(storage.get(d2.version().storageKey()).isPresent());
 
@@ -163,7 +163,7 @@ class AdminTest {
             try (var res = http.newCall(updatePlugin).execute()) {
                 assertEquals(200, res.code());
             }
-            var updatedPlugin = pluginService.getDetail("demo-tool", null, false).orElseThrow();
+            var updatedPlugin = pluginService.getDetail("demo-tool", null, false, tools.mk8.db.Viewer.ADMIN).orElseThrow();
             assertTrue(updatedPlugin.verified());
             assertEquals("Updated by admin", updatedPlugin.description());
 

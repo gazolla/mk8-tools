@@ -17,7 +17,11 @@ public interface RegistryRepository {
 
     Optional<Creator> findCreatorById(long id);
 
-    PluginPage searchPlugins(PluginFilter filter);
+    /** One page of what this viewer sees; the total counts only that. */
+    PluginPage searchPlugins(PluginFilter filter, Viewer viewer);
+
+    /** The whole catalog, hidden items included: for the administration only. */
+    default PluginPage searchPlugins(PluginFilter filter) { return searchPlugins(filter, Viewer.ADMIN); }
 
     Optional<PluginDetail> findPluginDetail(String id, String requestedVersion);
 
@@ -31,6 +35,7 @@ public interface RegistryRepository {
     /** Who held a deleted plugin or recipe name; empty when it was never deleted. */
     Optional<Long> retiredOwner(String kind, String name);
 
+    /** A version; {@code visibility} and {@code orgId} count for the first one only: a later version keeps what the plugin has. */
     void publishPluginVersion(
             long authorId,
             String id,
@@ -45,8 +50,17 @@ public interface RegistryRepository {
             String storageKey,
             JsonNode manifest,
             List<String> files,
-            String changelog
+            String changelog,
+            String visibility,
+            Long orgId
     );
+
+    default void publishPluginVersion(long authorId, String id, String type, String version, String description, String repositoryUrl,
+                                      List<String> tags, List<String> capabilities, String sha256, long sizeBytes, String storageKey,
+                                      JsonNode manifest, List<String> files, String changelog) {
+        publishPluginVersion(authorId, id, type, version, description, repositoryUrl, tags, capabilities, sha256, sizeBytes,
+                storageKey, manifest, files, changelog, "PUBLIC", null);
+    }
 
     void incrementDownloads(String pluginId);
 
@@ -54,7 +68,8 @@ public interface RegistryRepository {
         incrementDownloads(pluginId);
     }
 
-    DownloadStats getStats(String pluginId);
+    /** Downloads of one plugin or, when null, of all that this viewer sees. */
+    DownloadStats getStats(String pluginId, Viewer viewer);
 
     default void recordInstallerDownload(String kind, String country, String region, String clientType) {}
 
@@ -65,7 +80,10 @@ public interface RegistryRepository {
     // ── Recipes (what an MK8 application is made of) ────────────────────────
 
     /** Recipes whose name or description contains the query (all when blank), newest first. */
-    List<RecipeSummary> searchRecipes(String query);
+    List<RecipeSummary> searchRecipes(String query, Viewer viewer);
+
+    /** Every recipe, hidden ones included: for the administration only. */
+    default List<RecipeSummary> searchRecipes(String query) { return searchRecipes(query, Viewer.ADMIN); }
 
     /** A recipe at a version (its latest when {@code requestedVersion} is null). */
     Optional<RecipeDetail> findRecipe(String name, String requestedVersion);
@@ -74,7 +92,14 @@ public interface RegistryRepository {
 
     boolean recipeVersionExists(String name, String version);
 
-    void publishRecipeVersion(long authorId, String name, String version, String description, List<String> plugins, JsonNode recipe, String readme);
+    /** A version; {@code visibility} and {@code orgId} count for the first one only: a later version keeps what the recipe has. */
+    void publishRecipeVersion(long authorId, String name, String version, String description, List<String> plugins, JsonNode recipe,
+                              String readme, String visibility, Long orgId);
+
+    default void publishRecipeVersion(long authorId, String name, String version, String description, List<String> plugins,
+                                      JsonNode recipe, String readme) {
+        publishRecipeVersion(authorId, name, version, description, plugins, recipe, readme, "PUBLIC", null);
+    }
 
     void incrementRecipeDownloads(String name);
 
@@ -156,6 +181,14 @@ public interface RegistryRepository {
 
     default Long getRecipeOrgId(String recipeName) { return null; }
 
+    default boolean canSeePlugin(String pluginId, Viewer viewer) {
+        return viewer.sees(getPluginVisibility(pluginId), getPluginOrgId(pluginId));
+    }
+
+    default boolean canSeeRecipe(String recipeName, Viewer viewer) {
+        return viewer.sees(getRecipeVisibility(recipeName), getRecipeOrgId(recipeName));
+    }
+
     default EnterpriseMember addEnterpriseMember(long orgId, String githubUsername, String email, String role) {
         throw new UnsupportedOperationException("Enterprise members not supported");
     }
@@ -165,15 +198,4 @@ public interface RegistryRepository {
     default boolean removeEnterpriseMember(long memberId) { return false; }
 
     default Optional<EnterpriseOrg> findActiveEnterpriseOrgForUsername(String githubUsername) { return Optional.empty(); }
-
-    /** Visibility check: PUBLIC is always visible; ENTERPRISE requires any active org; PRIVATE_ORG requires matching orgId. */
-    static boolean isVisibleTo(String visibility, Long itemOrgId, Optional<EnterpriseOrg> callerOrg) {
-        if (visibility == null || "PUBLIC".equalsIgnoreCase(visibility)) return true;
-        if (callerOrg == null || callerOrg.isEmpty() || !callerOrg.get().isActive()) return false;
-        if ("ENTERPRISE".equalsIgnoreCase(visibility)) return true;
-        if ("PRIVATE_ORG".equalsIgnoreCase(visibility)) {
-            return itemOrgId != null && itemOrgId.equals(callerOrg.get().id());
-        }
-        return false;
-    }
 }
