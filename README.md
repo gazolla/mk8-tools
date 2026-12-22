@@ -20,4 +20,4 @@ Todo plugin e receita tem uma visibilidade: `PUBLIC` (todos), `ENTERPRISE` (qual
 
 ## Testes
 
-`mvn test`. As regras de visibilidade rodam também num PostgreSQL de verdade quando `MK8_TEST_DATABASE_URL` aponta para um (URL `jdbc:` com usuário e senha nos parâmetros); cada teste usa um schema próprio e o apaga no fim.
+`mvn test`. As regras de visibilidade rodam também num PostgreSQL de verdade quando `MK8_TEST_DATABASE_URL` aponta para um (URL `jdbc:` com usuário e senha nos parâmetros); cada teste usa um schema próprio e o apaga no fim. O CI faz isso a cada push e pull request, num banco descartável; o deploy só acontece na `main`, depois dos testes.

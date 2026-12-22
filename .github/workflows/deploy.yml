@@ -3,11 +3,19 @@ name: Test & Deploy to Railway
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 
 jobs:
   test-and-deploy:
     runs-on: ubuntu-latest
+    services:
+      postgres:                        # a throwaway one: the visibility rules on the kind of database production uses
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: test
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -20,9 +28,15 @@ jobs:
           cache: maven
 
       - name: Run tests
-        run: mvn -B test
+        env:
+          MK8_TEST_DATABASE_URL: "jdbc:postgresql://localhost:5432/postgres?user=postgres&password=test"
+        run: |
+          mvn -B test
+          # skipped tests do not fail the build: make sure these ran
+          grep -q 'tests="[1-9][0-9]*".* skipped="0"' target/surefire-reports/TEST-tools.mk8.VisibilityPostgresTest.xml
 
       - name: Deploy to Railway
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
         run: |
