@@ -3,6 +3,7 @@ package tools.mk8.service;
 import com.fasterxml.jackson.databind.JsonNode;
 
 import tools.mk8.db.RegistryRepository;
+import tools.mk8.db.Viewer;
 import tools.mk8.model.Models.*;
 import tools.mk8.storage.StorageService;
 
@@ -39,11 +40,12 @@ public class PluginService {
         this.validator = validator;
     }
 
-    public PluginPage search(PluginFilter filter) {
-        return repository.searchPlugins(filter);
+    public PluginPage search(PluginFilter filter, Viewer viewer) {
+        return repository.searchPlugins(filter, viewer);
     }
 
-    public Optional<PluginDetail> getDetail(String id, String version, boolean includeReadme) {
+    public Optional<PluginDetail> getDetail(String id, String version, boolean includeReadme, Viewer viewer) {
+        if (!repository.canSeePlugin(id, viewer)) return Optional.empty();
         Optional<PluginDetail> detailOpt = repository.findPluginDetail(id, version);
         if (detailOpt.isEmpty() || !includeReadme) {
             return detailOpt;
@@ -67,7 +69,8 @@ public class PluginService {
         ));
     }
 
-    public Optional<DownloadBundle> download(String id, String version, String country, String region, String clientType) {
+    public Optional<DownloadBundle> download(String id, String version, Viewer viewer, String country, String region, String clientType) {
+        if (!repository.canSeePlugin(id, viewer)) return Optional.empty();
         Optional<PluginDetail> detailOpt = repository.findPluginDetail(id, version);
         if (detailOpt.isEmpty()) {
             return Optional.empty();
@@ -82,8 +85,8 @@ public class PluginService {
         return Optional.of(new DownloadBundle(id, ver.version(), ver.sha256(), bytesOpt.get()));
     }
 
-    public DownloadStats getStats(String pluginId) {
-        return repository.getStats(pluginId);
+    public DownloadStats getStats(String pluginId, Viewer viewer) {
+        return repository.getStats(pluginId, viewer);
     }
 
     public void recordInstallerDownload(String kind, String country, String region, String clientType) {
@@ -95,6 +98,11 @@ public class PluginService {
     }
 
     public PublishResult publish(long authorId, byte[] zipBytes, String repositoryUrl, String changelog) {
+        return publish(authorId, zipBytes, repositoryUrl, changelog, null);
+    }
+
+    /** A version of a plugin; {@code visibility} as in {@link #listing}. */
+    public PublishResult publish(long authorId, byte[] zipBytes, String repositoryUrl, String changelog, String visibility) {
         BundleValidator.ValidatedBundle bundle = validator.validate(zipBytes);
 
         requirePublishable(repository, "plugin", bundle.id(), bundle.version(), repository.findPluginAuthorId(bundle.id()), authorId);
@@ -111,6 +119,9 @@ public class PluginService {
         if (repository.versionExists(bundle.id(), bundle.version())) {
             throw new ConflictException("Version '" + bundle.version() + "' already exists for plugin '" + bundle.id() + "'.");
         }
+
+        Listing listing = listing(repository, "plugin", bundle.id(), visibility,
+                repository.findPluginAuthorId(bundle.id()).isPresent() ? repository.getPluginVisibility(bundle.id()) : null, authorId);
 
         String normalizedRepo = sanitizeUrl(repositoryUrl);
         String storageKey = "plugins/" + bundle.id() + "/" + bundle.version() + "/" + bundle.id() + "-" + bundle.version() + ".zip";
@@ -130,7 +141,9 @@ public class PluginService {
                 storageKey,
                 bundle.manifest(),
                 bundle.files(),
-                changelog != null && !changelog.isBlank() ? changelog.trim() : null
+                changelog != null && !changelog.isBlank() ? changelog.trim() : null,
+                listing.visibility(),
+                listing.orgId()
         );
 
         return new PublishResult(bundle.id(), bundle.version(), bundle.sha256(), "/plugins/" + bundle.id());
@@ -149,6 +162,33 @@ public class PluginService {
         if (repository.isRetiredVersion(kind, name, version))
             throw new ConflictException("Version '" + version + "' of " + kind + " '" + name
                     + "' was published and then deleted; a version number is never reused — publish a new one.");
+    }
+
+    /** Who will see what is being published. */
+    record Listing(String visibility, Long orgId) {}
+
+    /**
+     * The visibility a publisher asked for: none, PUBLIC, or PRIVATE_ORG — its author's organization or,
+     * when the author is in none, nobody until the administrator releases it. ENTERPRISE reaches every
+     * customer, so only the administrator gives it. Publishing never changes what is already listed.
+     *
+     * @param current the visibility it already has; null when this is its first version
+     */
+    static Listing listing(RegistryRepository repository, String kind, String name, String requested, String current, long authorId) {
+        String v = requested == null ? "" : requested.trim().toUpperCase(java.util.Locale.ROOT);
+        if (v.equals("ENTERPRISE"))
+            throw new ForbiddenException("Only the administrator offers a " + kind + " to every customer: publish it as PRIVATE_ORG and ask for its release.");
+        if (!v.isEmpty() && !v.equals("PUBLIC") && !v.equals("PRIVATE_ORG"))
+            throw new BundleValidator.ValidationException("visibility must be PUBLIC or PRIVATE_ORG.");
+        if (current != null) {
+            if (!v.isEmpty() && v.equals("PUBLIC") != current.equals("PUBLIC"))
+                throw new ConflictException(cap(kind) + " '" + name + "' is already listed as " + current + "; only the administrator changes that.");
+            return new Listing(current, null);                      // a later version keeps what is there
+        }
+        if (!v.equals("PRIVATE_ORG")) return new Listing("PUBLIC", null);
+        return new Listing(v, repository.findCreatorById(authorId)
+                .flatMap(c -> repository.findActiveEnterpriseOrgForUsername(c.username()))
+                .map(EnterpriseOrg::id).orElse(null));
     }
 
     private static String cap(String s) { return Character.toUpperCase(s.charAt(0)) + s.substring(1); }

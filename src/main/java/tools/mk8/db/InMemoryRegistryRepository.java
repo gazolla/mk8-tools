@@ -109,12 +109,13 @@ public class InMemoryRegistryRepository implements RegistryRepository {
     }
 
     @Override
-    public synchronized PluginPage searchPlugins(PluginFilter filter) {
+    public synchronized PluginPage searchPlugins(PluginFilter filter, Viewer viewer) {
         Comparator<StoredPlugin> cmp = "popular".equals(filter.sort())
                 ? Comparator.comparingLong((StoredPlugin p) -> p.downloads.get()).reversed().thenComparing(p -> p.updatedAt, Comparator.reverseOrder())
                 : Comparator.comparing((StoredPlugin p) -> p.updatedAt).reversed();
 
         List<PluginSummary> matching = plugins.values().stream()
+                .filter(p -> viewer.sees(p.visibility, p.orgId))
                 .filter(p -> filter.type() == null || filter.type().equals(p.type))
                 .filter(p -> filter.tag() == null || p.tags.contains(filter.tag()))
                 .filter(p -> {
@@ -200,9 +201,16 @@ public class InMemoryRegistryRepository implements RegistryRepository {
             String storageKey,
             JsonNode manifest,
             List<String> files,
-            String changelog
+            String changelog,
+            String visibility,
+            Long orgId
     ) {
-        StoredPlugin p = plugins.computeIfAbsent(id, k -> new StoredPlugin(id, authorId));
+        StoredPlugin p = plugins.computeIfAbsent(id, k -> {
+            StoredPlugin first = new StoredPlugin(id, authorId);
+            first.visibility = visibility;
+            first.orgId = orgId;
+            return first;
+        });
         p.type = type;
         p.latestVersion = version;
         p.description = description;
@@ -225,9 +233,10 @@ public class InMemoryRegistryRepository implements RegistryRepository {
     }
 
     @Override
-    public synchronized List<RecipeSummary> searchRecipes(String query) {
+    public synchronized List<RecipeSummary> searchRecipes(String query, Viewer viewer) {
         String q = query == null ? "" : query.strip().toLowerCase(Locale.ROOT);
         return recipes.values().stream()
+                .filter(r -> viewer.sees(r.visibility, r.orgId))
                 .filter(r -> q.isEmpty() || r.name.contains(q) || r.description.toLowerCase(Locale.ROOT).contains(q))
                 .sorted(Comparator.comparing((StoredRecipe r) -> r.updatedAt).reversed())
                 .map(r -> new RecipeSummary(r.name, r.latestVersion, r.description, authorOf(r.authorId),
@@ -259,8 +268,14 @@ public class InMemoryRegistryRepository implements RegistryRepository {
     }
 
     @Override
-    public synchronized void publishRecipeVersion(long authorId, String name, String version, String description, List<String> plugins, JsonNode recipe, String readme) {
-        StoredRecipe r = recipes.computeIfAbsent(name, k -> new StoredRecipe(name, authorId));
+    public synchronized void publishRecipeVersion(long authorId, String name, String version, String description, List<String> plugins, JsonNode recipe,
+                                     String readme, String visibility, Long orgId) {
+        StoredRecipe r = recipes.computeIfAbsent(name, k -> {
+            StoredRecipe first = new StoredRecipe(name, authorId);
+            first.visibility = visibility;
+            first.orgId = orgId;
+            return first;
+        });
         r.latestVersion = version;
         r.description = description;
         r.plugins = List.copyOf(plugins);
@@ -295,18 +310,22 @@ public class InMemoryRegistryRepository implements RegistryRepository {
     }
 
     @Override
-    public DownloadStats getStats(String pluginId) {
-        long totalPlugins = pluginId == null ? plugins.size() : (plugins.containsKey(pluginId) ? 1 : 0);
-        long totalDownloads = plugins.values().stream()
-                .filter(p -> pluginId == null || pluginId.equals(p.id))
-                .mapToLong(p -> p.downloads.get())
-                .sum();
+    public DownloadStats getStats(String pluginId, Viewer viewer) {
+        Map<String, StoredPlugin> counted = new LinkedHashMap<>();
+        synchronized (this) {
+            plugins.values().stream()
+                    .filter(p -> pluginId == null || pluginId.equals(p.id))
+                    .filter(p -> viewer.sees(p.visibility, p.orgId))
+                    .forEach(p -> counted.put(p.id, p));
+        }
+        long totalPlugins = counted.size();
+        long totalDownloads = counted.values().stream().mapToLong(p -> p.downloads.get()).sum();
 
         Map<String, Long> byCountry = new LinkedHashMap<>();
         Map<String, Long> byClient = new LinkedHashMap<>();
         synchronized (downloadEvents) {
             for (DownloadEvent ev : downloadEvents) {
-                if (pluginId == null || pluginId.equals(ev.pluginId())) {
+                if (counted.containsKey(ev.pluginId())) {
                     byCountry.merge(ev.country(), 1L, Long::sum);
                     byClient.merge(ev.clientType(), 1L, Long::sum);
                 }

@@ -82,8 +82,8 @@ public class PostgresRegistryRepository implements RegistryRepository {
     }
 
     @Override
-    public PluginPage searchPlugins(PluginFilter filter) {
-        StringBuilder where = new StringBuilder(" WHERE 1=1 ");
+    public PluginPage searchPlugins(PluginFilter filter, Viewer viewer) {
+        StringBuilder where = new StringBuilder(" WHERE ").append(viewer.sql("p"));
         List<Object> params = new ArrayList<>();
 
         if (filter.query() != null) {
@@ -326,11 +326,13 @@ public class PostgresRegistryRepository implements RegistryRepository {
             String storageKey,
             JsonNode manifest,
             List<String> files,
-            String changelog
+            String changelog,
+            String visibility,
+            Long orgId
     ) {
         String upsertPlugin = """
-                INSERT INTO plugins (id, author_id, type, description, latest_version, repository_url, tags, capabilities)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO plugins (id, author_id, type, description, latest_version, repository_url, tags, capabilities, visibility, org_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT (id) DO UPDATE SET
                     type = EXCLUDED.type,
                     description = EXCLUDED.description,
@@ -357,6 +359,8 @@ public class PostgresRegistryRepository implements RegistryRepository {
                     ps.setString(6, repositoryUrl);
                     ps.setArray(7, conn.createArrayOf("text", tags.toArray(String[]::new)));
                     ps.setArray(8, conn.createArrayOf("text", capabilities.toArray(String[]::new)));
+                    ps.setString(9, visibility);
+                    ps.setObject(10, orgId, Types.BIGINT);
                     ps.executeUpdate();
                 }
 
@@ -428,16 +432,12 @@ public class PostgresRegistryRepository implements RegistryRepository {
     }
 
     @Override
-    public DownloadStats getStats(String pluginId) {
-        String totalsSql = pluginId == null
-                ? "SELECT COUNT(*), COALESCE(SUM(downloads), 0) FROM plugins"
-                : "SELECT COUNT(*), COALESCE(SUM(downloads), 0) FROM plugins WHERE id = ?";
-        String byCountrySql = pluginId == null
-                ? "SELECT COALESCE(country, 'unknown') AS k, COUNT(*) AS c FROM plugin_downloads GROUP BY k ORDER BY c DESC LIMIT 20"
-                : "SELECT COALESCE(country, 'unknown') AS k, COUNT(*) AS c FROM plugin_downloads WHERE plugin_id = ? GROUP BY k ORDER BY c DESC LIMIT 20";
-        String byClientSql = pluginId == null
-                ? "SELECT COALESCE(client_type, 'unknown') AS k, COUNT(*) AS c FROM plugin_downloads GROUP BY k ORDER BY c DESC LIMIT 10"
-                : "SELECT COALESCE(client_type, 'unknown') AS k, COUNT(*) AS c FROM plugin_downloads WHERE plugin_id = ? GROUP BY k ORDER BY c DESC LIMIT 10";
+    public DownloadStats getStats(String pluginId, Viewer viewer) {
+        String where = " WHERE " + viewer.sql("p") + (pluginId == null ? "" : " AND p.id = ?");
+        String events = " AS k, COUNT(*) AS c FROM plugin_downloads d JOIN plugins p ON p.id = d.plugin_id" + where + " GROUP BY k ORDER BY c DESC LIMIT ";
+        String totalsSql = "SELECT COUNT(*), COALESCE(SUM(p.downloads), 0) FROM plugins p" + where;
+        String byCountrySql = "SELECT COALESCE(d.country, 'unknown')" + events + "20";
+        String byClientSql = "SELECT COALESCE(d.client_type, 'unknown')" + events + "10";
 
         try (Connection conn = dataSource.getConnection()) {
             long totalPlugins = 0;
@@ -537,7 +537,7 @@ public class PostgresRegistryRepository implements RegistryRepository {
     // ── Recipes ──────────────────────────────────────────────────────────────
 
     @Override
-    public List<RecipeSummary> searchRecipes(String query) {
+    public List<RecipeSummary> searchRecipes(String query, Viewer viewer) {
         String q = query == null ? "" : query.strip().toLowerCase(java.util.Locale.ROOT);
         String sql = """
                 SELECT r.name, r.latest_version, r.description, r.plugins, r.downloads, r.updated_at,
@@ -546,10 +546,10 @@ public class PostgresRegistryRepository implements RegistryRepository {
                        c.username, c.avatar_url, c.profile_url
                 FROM recipes r
                 JOIN creators c ON r.author_id = c.id
-                WHERE ? = '' OR r.name LIKE ? OR LOWER(r.description) LIKE ?
+                WHERE %s AND (? = '' OR r.name LIKE ? OR LOWER(r.description) LIKE ?)
                 ORDER BY r.updated_at DESC
                 LIMIT 200
-                """;
+                """.formatted(viewer.sql("r"));
         String like = "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
         try (Connection conn = dataSource.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -646,10 +646,11 @@ public class PostgresRegistryRepository implements RegistryRepository {
     }
 
     @Override
-    public void publishRecipeVersion(long authorId, String name, String version, String description, List<String> plugins, JsonNode recipe, String readme) {
+    public void publishRecipeVersion(long authorId, String name, String version, String description, List<String> plugins, JsonNode recipe,
+                                     String readme, String visibility, Long orgId) {
         String upsert = """
-                INSERT INTO recipes (name, author_id, description, latest_version, plugins)
-                VALUES (?, ?, ?, ?, ?)
+                INSERT INTO recipes (name, author_id, description, latest_version, plugins, visibility, org_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT (name) DO UPDATE SET
                     description = EXCLUDED.description,
                     latest_version = EXCLUDED.latest_version,
@@ -666,6 +667,8 @@ public class PostgresRegistryRepository implements RegistryRepository {
                     ps.setString(3, description);
                     ps.setString(4, version);
                     ps.setArray(5, conn.createArrayOf("text", plugins.toArray(String[]::new)));
+                    ps.setString(6, visibility);
+                    ps.setObject(7, orgId, Types.BIGINT);
                     ps.executeUpdate();
                 }
                 try (PreparedStatement ps = conn.prepareStatement(insert)) {
@@ -1440,7 +1443,7 @@ public class PostgresRegistryRepository implements RegistryRepository {
                 return rs.next() && rs.getString(1) != null ? rs.getString(1) : "PUBLIC";
             }
         } catch (SQLException e) {
-            return "PUBLIC";
+            throw new IllegalStateException("Failed to read visibility", e);
         }
     }
 
@@ -1455,7 +1458,7 @@ public class PostgresRegistryRepository implements RegistryRepository {
                 return rs.wasNull() ? null : v;
             }
         } catch (SQLException e) {
-            return null;
+            throw new IllegalStateException("Failed to read visibility", e);
         }
     }
 
@@ -1482,7 +1485,7 @@ public class PostgresRegistryRepository implements RegistryRepository {
                 return rs.next() && rs.getString(1) != null ? rs.getString(1) : "PUBLIC";
             }
         } catch (SQLException e) {
-            return "PUBLIC";
+            throw new IllegalStateException("Failed to read visibility", e);
         }
     }
 
@@ -1497,7 +1500,7 @@ public class PostgresRegistryRepository implements RegistryRepository {
                 return rs.wasNull() ? null : v;
             }
         } catch (SQLException e) {
-            return null;
+            throw new IllegalStateException("Failed to read visibility", e);
         }
     }
 

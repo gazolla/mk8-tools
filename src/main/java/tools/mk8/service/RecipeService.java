@@ -3,6 +3,7 @@ package tools.mk8.service;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import tools.mk8.db.RegistryRepository;
+import tools.mk8.db.Viewer;
 import tools.mk8.model.Models.PluginDetail;
 import tools.mk8.model.Models.RecipeDetail;
 import tools.mk8.model.Models.RecipeSummary;
@@ -54,17 +55,17 @@ public class RecipeService {
         this.mapper = mapper;
     }
 
-    public List<RecipeSummary> search(String query) {
-        return repository.searchRecipes(query);
+    public List<RecipeSummary> search(String query, Viewer viewer) {
+        return repository.searchRecipes(query, viewer);
     }
 
-    public Optional<RecipeDetail> find(String name, String version) {
-        return repository.findRecipe(name, version);
+    public Optional<RecipeDetail> find(String name, String version, Viewer viewer) {
+        return repository.canSeeRecipe(name, viewer) ? repository.findRecipe(name, version) : Optional.empty();
     }
 
     /** The recipe at a version, counted as a download (what the generator fetches). */
-    public Optional<JsonNode> download(String name, String version) {
-        Optional<RecipeDetail> d = repository.findRecipe(name, version);
+    public Optional<JsonNode> download(String name, String version, Viewer viewer) {
+        Optional<RecipeDetail> d = find(name, version, viewer);
         d.ifPresent(r -> repository.incrementRecipeDownloads(name));
         return d.map(r -> r.version().recipe());
     }
@@ -75,6 +76,11 @@ public class RecipeService {
 
     /** A recipe and, when {@code readme} is not null, its manual (UTF-8 Markdown). */
     public PublishResult publish(long authorId, byte[] body, byte[] readme) {
+        return publish(authorId, body, readme, null);
+    }
+
+    /** The same, with a {@code visibility} as in {@link PluginService#listing}. */
+    public PublishResult publish(long authorId, byte[] body, byte[] readme, String visibility) {
         String manual = readme == null ? null : manual(readme);
         if (body == null || body.length == 0) throw new BundleValidator.ValidationException("The request body must be the recipe JSON.");
         if (body.length > MAX_BYTES) throw new BundleValidator.ValidationException("A recipe is at most " + MAX_BYTES / 1024 + " KB.");
@@ -92,9 +98,12 @@ public class RecipeService {
         if (repository.recipeVersionExists(name, version))
             throw new PluginService.ConflictException("Version '" + version + "' already exists for recipe '" + name + "'.");
 
+        PluginService.Listing listing = PluginService.listing(repository, "recipe", name, visibility,
+                repository.findRecipeAuthorId(name).isPresent() ? repository.getRecipeVisibility(name) : null, authorId);
         List<String> plugins = new ArrayList<>();
         r.path("plugins").forEach(p -> plugins.add(p.asText()));
-        repository.publishRecipeVersion(authorId, name, version, r.path("description").asText().strip(), plugins, r, manual);
+        repository.publishRecipeVersion(authorId, name, version, r.path("description").asText().strip(), plugins, r, manual,
+                listing.visibility(), listing.orgId());
         return new PublishResult(name, version, "/recipes/" + name);
     }
 

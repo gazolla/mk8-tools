@@ -6,6 +6,7 @@ import io.javalin.http.HttpStatus;
 import io.javalin.http.UploadedFile;
 import tools.mk8.config.AppConfig;
 import tools.mk8.db.RegistryRepository;
+import tools.mk8.db.Viewer;
 import tools.mk8.model.Models.*;
 import tools.mk8.service.ApiTokens;
 import tools.mk8.service.BundleValidator;
@@ -73,34 +74,25 @@ public class ApiRoutes {
         app.get("/api/me", this::me);
     }
 
-    private Optional<EnterpriseOrg> enterpriseOrg(Context ctx) {
+    /** Who is asking: a customer by its mk8e_ token, or a visitor. */
+    private Viewer viewer(Context ctx) {
         String authorization = ctx.header("Authorization");
-        if (authorization == null || !authorization.regionMatches(true, 0, "Bearer ", 0, 7)) return Optional.empty();
+        if (authorization == null || !authorization.regionMatches(true, 0, "Bearer ", 0, 7)) return Viewer.VISITOR;
         String token = authorization.substring(7).trim();
-        if (!ApiTokens.looksLikeEnterpriseToken(token)) return Optional.empty();
-        return repository.findActiveEnterpriseOrgByToken(ApiTokens.hash(token));
+        if (!ApiTokens.looksLikeEnterpriseToken(token)) return Viewer.VISITOR;
+        return Viewer.of(repository.findActiveEnterpriseOrgByToken(ApiTokens.hash(token)));
     }
 
-    private boolean canSeePlugin(String pluginId, Optional<EnterpriseOrg> callerOrg) {
-        return RegistryRepository.isVisibleTo(
-                repository.getPluginVisibility(pluginId),
-                repository.getPluginOrgId(pluginId),
-                callerOrg);
-    }
-
-    private boolean canSeeRecipe(String recipeName, Optional<EnterpriseOrg> callerOrg) {
-        return RegistryRepository.isVisibleTo(
-                repository.getRecipeVisibility(recipeName),
-                repository.getRecipeOrgId(recipeName),
-                callerOrg);
+    /** The visibility asked for in a publication, as a query parameter or a form field; null when none. */
+    private static String visibility(Context ctx) {
+        String v = ctx.queryParam("visibility");
+        return v != null ? v : ctx.formParam("visibility");
     }
 
     // ── Recipes ──────────────────────────────────────────────────────────────
 
     private void listRecipes(Context ctx) {
-        Optional<EnterpriseOrg> org = enterpriseOrg(ctx);
-        List<Map<String, Object>> items = recipeService.search(ctx.queryParam("q")).stream()
-                .filter(r -> canSeeRecipe(r.name(), org))
+        List<Map<String, Object>> items = recipeService.search(ctx.queryParam("q"), viewer(ctx)).stream()
                 .map(r -> {
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("name", r.name());
@@ -118,11 +110,7 @@ public class ApiRoutes {
 
     private void getRecipe(Context ctx) {
         String name = ctx.pathParam("name");
-        if (!canSeeRecipe(name, enterpriseOrg(ctx))) {
-            ctx.status(HttpStatus.NOT_FOUND).json(Map.of("error", "Recipe not found"));
-            return;
-        }
-        Optional<RecipeDetail> d = recipeService.find(name, ctx.queryParam("version"));
+        Optional<RecipeDetail> d = recipeService.find(name, ctx.queryParam("version"), viewer(ctx));
         if (d.isEmpty()) {
             ctx.status(HttpStatus.NOT_FOUND).json(Map.of("error", "Recipe not found"));
             return;
@@ -149,11 +137,7 @@ public class ApiRoutes {
     /** A version's manual, as published (Markdown); 404 when it has none. Not counted as a download. */
     private void recipeReadme(Context ctx) {
         String name = ctx.pathParam("name");
-        if (!canSeeRecipe(name, enterpriseOrg(ctx))) {
-            ctx.status(HttpStatus.NOT_FOUND).json(Map.of("error", "This recipe version has no manual"));
-            return;
-        }
-        Optional<String> md = recipeService.find(name, ctx.pathParam("version"))
+        Optional<String> md = recipeService.find(name, ctx.pathParam("version"), viewer(ctx))
                 .filter(d -> d.version().version().equals(ctx.pathParam("version")))
                 .map(d -> d.version().readme());
         if (md.isEmpty()) {
@@ -166,11 +150,7 @@ public class ApiRoutes {
     /** The recipe JSON itself, as published: what `jbang mk8 new <recipe>` fetches. */
     private void downloadRecipe(Context ctx) {
         String name = ctx.pathParam("name");
-        if (!canSeeRecipe(name, enterpriseOrg(ctx))) {
-            ctx.status(HttpStatus.NOT_FOUND).json(Map.of("error", "Recipe version not found"));
-            return;
-        }
-        Optional<com.fasterxml.jackson.databind.JsonNode> r = recipeService.download(name, ctx.pathParam("version"));
+        Optional<com.fasterxml.jackson.databind.JsonNode> r = recipeService.download(name, ctx.pathParam("version"), viewer(ctx));
         if (r.isEmpty()) {
             ctx.status(HttpStatus.NOT_FOUND).json(Map.of("error", "Recipe version not found"));
             return;
@@ -205,7 +185,7 @@ public class ApiRoutes {
             } else {
                 body = ctx.bodyAsBytes();
             }
-            ctx.status(HttpStatus.CREATED).json(recipeService.publish(user.get().creatorId(), body, readme));
+            ctx.status(HttpStatus.CREATED).json(recipeService.publish(user.get().creatorId(), body, readme, visibility(ctx)));
         } catch (BundleValidator.ValidationException e) {
             ctx.status(HttpStatus.BAD_REQUEST).json(Map.of("error", e.getMessage()));
         } catch (PluginService.ForbiddenException e) {
@@ -301,26 +281,13 @@ public class ApiRoutes {
                 ctx.queryParamAsClass("page", Integer.class).getOrDefault(1),
                 ctx.queryParamAsClass("limit", Integer.class).getOrDefault(20)
         );
-        PluginPage page = pluginService.search(filter);
-        Optional<EnterpriseOrg> org = enterpriseOrg(ctx);
-        List<PluginSummary> visible = page.items().stream()
-                .filter(p -> canSeePlugin(p.id(), org))
-                .toList();
-        if (visible.size() == page.items().size()) {
-            ctx.json(page);
-        } else {
-            ctx.json(new PluginPage(visible, Math.max(visible.size(), page.total() - (page.items().size() - visible.size())), page.page(), page.limit()));
-        }
+        ctx.json(pluginService.search(filter, viewer(ctx)));
     }
 
     private void getPlugin(Context ctx) {
         String id = ctx.pathParam("id");
-        if (!canSeePlugin(id, enterpriseOrg(ctx))) {
-            ctx.status(HttpStatus.NOT_FOUND).json(Map.of("error", "Plugin not found"));
-            return;
-        }
         String version = ctx.queryParam("version");
-        Optional<PluginDetail> detailOpt = pluginService.getDetail(id, version, false);
+        Optional<PluginDetail> detailOpt = pluginService.getDetail(id, version, false, viewer(ctx));
         if (detailOpt.isEmpty()) {
             ctx.status(HttpStatus.NOT_FOUND).json(Map.of("error", "Plugin not found"));
             return;
@@ -378,7 +345,7 @@ public class ApiRoutes {
     }
 
     private void globalStats(Context ctx) {
-        ctx.json(pluginService.getStats(null));
+        ctx.json(pluginService.getStats(null, viewer(ctx)));
     }
 
     private void installerStats(Context ctx) {
@@ -387,18 +354,15 @@ public class ApiRoutes {
 
     private void pluginStats(Context ctx) {
         String id = ctx.pathParam("id");
-        if (repository.findPluginDetail(id, null).isEmpty()) {
+        Viewer viewer = viewer(ctx);
+        if (pluginService.getDetail(id, null, false, viewer).isEmpty()) {
             ctx.status(HttpStatus.NOT_FOUND).json(Map.of("error", "Plugin not found"));
             return;
         }
-        ctx.json(pluginService.getStats(id));
+        ctx.json(pluginService.getStats(id, viewer));
     }
 
     private void serveDownload(Context ctx, String id, String version) {
-        if (!canSeePlugin(id, enterpriseOrg(ctx))) {
-            ctx.status(HttpStatus.NOT_FOUND).json(Map.of("error", "Plugin bundle not found"));
-            return;
-        }
         if (RequestMeta.isCrawler(ctx)) {
             ctx.status(HttpStatus.FORBIDDEN).json(Map.of("error", "Automated crawlers cannot download plugin bundles"));
             return;
@@ -410,7 +374,7 @@ public class ApiRoutes {
         String country = RequestMeta.country(ctx);
         String region = RequestMeta.region(ctx);
         String clientType = RequestMeta.clientType(ctx);
-        Optional<PluginService.DownloadBundle> bundleOpt = pluginService.download(id, version, country, region, clientType);
+        Optional<PluginService.DownloadBundle> bundleOpt = pluginService.download(id, version, viewer(ctx), country, region, clientType);
         if (bundleOpt.isEmpty()) {
             ctx.status(HttpStatus.NOT_FOUND).json(Map.of("error", "Plugin bundle not found"));
             return;
@@ -447,7 +411,7 @@ public class ApiRoutes {
             byte[] zipBytes = file.content().readAllBytes();
             String repositoryUrl = ctx.formParam("repositoryUrl");
             String changelog = ctx.formParam("changelog");
-            PluginService.PublishResult result = pluginService.publish(user.creatorId(), zipBytes, repositoryUrl, changelog);
+            PluginService.PublishResult result = pluginService.publish(user.creatorId(), zipBytes, repositoryUrl, changelog, visibility(ctx));
             ctx.status(HttpStatus.CREATED).json(result);
         } catch (BundleValidator.ValidationException e) {
             ctx.status(HttpStatus.BAD_REQUEST).json(Map.of("error", e.getMessage()));

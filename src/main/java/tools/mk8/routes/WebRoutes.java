@@ -2,6 +2,7 @@ package tools.mk8.routes;
 
 import tools.mk8.service.ApiTokens;
 import tools.mk8.db.RegistryRepository;
+import tools.mk8.db.Viewer;
 import io.javalin.Javalin;
 import io.javalin.http.Context;
 import io.javalin.http.Cookie;
@@ -176,10 +177,10 @@ public class WebRoutes {
     }
 
     private void home(Context ctx) {
-        PluginPage recent = pluginService.search(PluginFilter.normalized(null, null, null, null, "recent", 1, 6));
+        PluginPage recent = pluginService.search(PluginFilter.normalized(null, null, null, null, "recent", 1, 6), Viewer.VISITOR);
         Instant latestPlugin = recent.items().stream().map(PluginSummary::updatedAt)
                 .filter(java.util.Objects::nonNull).max(Comparator.naturalOrder()).orElse(null);
-        Instant latestRecipe = recipeService.search(null).stream().map(RecipeSummary::updatedAt)
+        Instant latestRecipe = recipeService.search(null, Viewer.VISITOR).stream().map(RecipeSummary::updatedAt)
                 .filter(java.util.Objects::nonNull).max(Comparator.naturalOrder()).orElse(null);
         Instant latestCatalog = latestCatalogTimestamp(latestPlugin, latestRecipe);
         SessionService.SessionUser user = authRoutes.currentUser(ctx).orElse(null);
@@ -282,7 +283,7 @@ public class WebRoutes {
                 ctx.queryParamAsClass("page", Integer.class).getOrDefault(1),
                 ctx.queryParamAsClass("limit", Integer.class).getOrDefault(20)
         );
-        PluginPage page = pluginService.search(filter);
+        PluginPage page = pluginService.search(filter, Viewer.VISITOR);
         SessionService.SessionUser user = authRoutes.currentUser(ctx).orElse(null);
         sendHtml(ctx, user, renderer.renderCatalog(page, filter, user, resolveLang(ctx)));
     }
@@ -290,7 +291,7 @@ public class WebRoutes {
     private void pluginDetail(Context ctx) {
         String id = ctx.pathParam("id");
         String version = ctx.queryParam("version");
-        Optional<PluginDetail> detailOpt = pluginService.getDetail(id, version, true);
+        Optional<PluginDetail> detailOpt = pluginService.getDetail(id, version, true, Viewer.VISITOR);
         SessionService.SessionUser user = authRoutes.currentUser(ctx).orElse(null);
         Lang lang = resolveLang(ctx);
         if (detailOpt.isEmpty()) {
@@ -304,14 +305,14 @@ public class WebRoutes {
     private void recipes(Context ctx) {
         SessionService.SessionUser user = authRoutes.currentUser(ctx).orElse(null);
         String q = ctx.queryParam("q");
-        sendHtml(ctx, user, renderer.renderRecipes(recipeService.search(q), q, user, resolveLang(ctx)));
+        sendHtml(ctx, user, renderer.renderRecipes(recipeService.search(q, Viewer.VISITOR), q, user, resolveLang(ctx)));
     }
 
     private void recipeDetail(Context ctx) {
         String name = ctx.pathParam("name");
         SessionService.SessionUser user = authRoutes.currentUser(ctx).orElse(null);
         Lang lang = resolveLang(ctx);
-        Optional<RecipeDetail> d = recipeService.find(name, ctx.queryParam("version"));
+        Optional<RecipeDetail> d = recipeService.find(name, ctx.queryParam("version"), Viewer.VISITOR);
         if (d.isEmpty()) {
             ctx.status(HttpStatus.NOT_FOUND);
             sendHtml(ctx, user, renderer.renderRecipeNotFound(name, user, lang));

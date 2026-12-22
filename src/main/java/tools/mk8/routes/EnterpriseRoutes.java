@@ -9,6 +9,7 @@ import io.javalin.http.HttpStatus;
 import io.javalin.http.SameSite;
 import tools.mk8.config.AppConfig;
 import tools.mk8.db.RegistryRepository;
+import tools.mk8.db.Viewer;
 import tools.mk8.model.Models.*;
 import tools.mk8.service.ApiTokens;
 import tools.mk8.service.PluginService;
@@ -576,13 +577,11 @@ jbang mk8 recipes</code></pre>
         EnterpriseOrg org = orgOpt.get();
         Lang lang = resolveLang(ctx);
 
-        List<PluginSummary> entPlugins = pluginService.search(PluginFilter.normalized(null, null, null, null, "recent", 1, 100)).items().stream()
+        List<PluginSummary> entPlugins = pluginService.search(PluginFilter.normalized(null, null, null, null, "recent", 1, 100), Viewer.of(orgOpt)).items().stream()
                 .filter(p -> !"PUBLIC".equalsIgnoreCase(repository.getPluginVisibility(p.id())))
-                .filter(p -> RegistryRepository.isVisibleTo(repository.getPluginVisibility(p.id()), repository.getPluginOrgId(p.id()), orgOpt))
                 .toList();
-        List<RecipeSummary> entRecipes = recipeService.search(null).stream()
+        List<RecipeSummary> entRecipes = recipeService.search(null, Viewer.of(orgOpt)).stream()
                 .filter(r -> !"PUBLIC".equalsIgnoreCase(repository.getRecipeVisibility(r.name())))
-                .filter(r -> RegistryRepository.isVisibleTo(repository.getRecipeVisibility(r.name()), repository.getRecipeOrgId(r.name()), orgOpt))
                 .toList();
 
         StringBuilder pRows = new StringBuilder();
