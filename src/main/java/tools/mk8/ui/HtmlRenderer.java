@@ -176,7 +176,7 @@ jbang mk8 onboard kiwi --check</code></pre>
 
                 %s
                 """.formatted(
-                t(lang, "Structural Java 21+ microkernel &amp; application ecosystem", "Camada estrutural de microkernel Java 21+ e ecossistema de aplicações"),
+                t(lang, "Structural Java 26+ microkernel &amp; application ecosystem", "Camada estrutural de microkernel Java 26+ e ecossistema de aplicações"),
                 t(lang,
                         "<strong>MK8</strong> is a structural, event-driven Java microkernel over Unix Domain Sockets. <strong>Kiwi</strong> is a multi-agent application built on top of MK8, connecting OS-level tools and system services to remote LLM providers.",
                         "O <strong>MK8</strong> é uma camada estrutural de microkernel orientado a eventos em Java sobre Unix Domain Sockets. O <strong>Kiwi</strong> é uma aplicação multi-agente construída sobre o MK8, conectando ferramentas locais e serviços de sistema a provedores remotos de LLM."),
@@ -185,19 +185,19 @@ jbang mk8 onboard kiwi --check</code></pre>
                 t(lang, "Install Kiwi", "Instalar Kiwi"),
                 t(lang, "Explore plugins →", "Explorar plugins →"),
                 t(lang, "Architecture", "Arquitetura"),
-                t(lang, "Windows 10/11 (JDK 21+ &amp; JBang)", "Windows 10/11 (JDK 21+ &amp; JBang)"),
-                t(lang, "macOS / Linux (JDK 21+ &amp; JBang)", "macOS / Linux (JDK 21+ &amp; JBang)"),
-                t(lang, "Windows, macOS &amp; Linux (JDK 21+ &amp; JBang)", "Windows, macOS &amp; Linux (JDK 21+ &amp; JBang)"),
+                t(lang, "Windows 10/11 (JDK 26+ &amp; JBang)", "Windows 10/11 (JDK 26+ &amp; JBang)"),
+                t(lang, "macOS / Linux (JDK 26+ &amp; JBang)", "macOS / Linux (JDK 26+ &amp; JBang)"),
+                t(lang, "Windows, macOS &amp; Linux (JDK 26+ &amp; JBang)", "Windows, macOS &amp; Linux (JDK 26+ &amp; JBang)"),
                 t(lang, "Install guide &amp; downloads", "Guia de instalação e downloads"),
                 formatHomeUpdatedMeta(SITE_UPDATED_AT, latestCatalogUpdate, lang),
                 t(lang, "Step-by-Step Installation", "Instalação Passo a Passo"),
                 t(lang,
-                        "Requires JDK 21+ and JBang. Clone MK8, assemble Kiwi from its recipe, and configure dependencies via onboarding.",
-                        "Requer JDK 21+ e JBang. Clone o MK8, monte o Kiwi a partir da receita e configure as dependências pelo onboarding."),
+                        "Requires JDK 26+ and JBang. Clone MK8, assemble Kiwi from its recipe, and configure dependencies via onboarding.",
+                        "Requer JDK 26+ e JBang. Clone o MK8, monte o Kiwi a partir da receita e configure as dependências pelo onboarding."),
                 t(lang, "1. Install MK8", "1. Instalar o MK8"),
                 t(lang,
-                        "Clone the MK8 microkernel repository (or use the <a href=\"/install\">one-line installer</a>, which installs JDK 21+, JBang, MK8, and the <code>kiwi</code> launcher).",
-                        "Clone o repositório do microkernel MK8 (ou use o <a href=\"/install\">instalador em uma linha</a>, que instala JDK 21+, JBang, MK8 e o comando <code>kiwi</code>)."),
+                        "Clone the MK8 microkernel repository (or use the <a href=\"/install\">one-line installer</a>, which installs JDK 26+, JBang, MK8, and the <code>kiwi</code> launcher).",
+                        "Clone o repositório do microkernel MK8 (ou use o <a href=\"/install\">instalador em uma linha</a>, que instala JDK 26+, JBang, MK8 e o comando <code>kiwi</code>)."),
                 t(lang, "2. Build &amp; Run Kiwi", "2. Instalar e Rodar o Kiwi"),
                 t(lang,
                         "Assemble <code>projects/kiwi</code> from the <code>kiwi</code> recipe on <code>mk8.tools</code> (downloads and SHA-256 verifies all plugins) and start the runtime.",
@@ -242,7 +242,7 @@ jbang mk8 onboard kiwi --check</code></pre>
                           <li><strong>Chave de LLM obrigatória:</strong> A receita padrão do Kiwi usa OpenRouter (<code>OPENROUTER_API_KEY</code>) e exige chave válida com créditos. Outros provedores compatíveis ou Ollama local podem ser configurados por plugin.</li>
                           <li><strong>Busca na web via Brave Search:</strong> A pesquisa web integrada (<code>tool-search</code>) depende da <code>BRAVE_API_KEY</code>. Sem ela, ferramentas locais, código, arquivos e workflows continuam funcionando normalmente.</li>
                           <li><strong>Integrações opcionais pedem setup externo:</strong> Automação de navegador, PDFs e gráficos requerem Edge/Chrome ou Chromium no onboarding; canais como Telegram, Discord (em beta) e Gmail dependem de tokens de bot ou credenciais próprias.</li>
-                          <li><strong>Arquitetura multiprocesso e primeiro boot:</strong> Cada plugin roda em processo Java 21+ / JBang separado sobre Unix Domain Sockets. A primeira execução compila e baixa dependências Maven, e vários plugins simultâneos consomem mais RAM que um executável único.</li>
+                          <li><strong>Arquitetura multiprocesso e primeiro boot:</strong> Cada plugin roda em processo Java 26+ / JBang separado sobre Unix Domain Sockets. A primeira execução compila e baixa dependências Maven, e vários plugins simultâneos consomem mais RAM que um executável único.</li>
                           <li><strong>Execução local com modelos remotos:</strong> Runtime, arquivos e rotinas rodam localmente na sua máquina, mas o raciocínio na configuração padrão exige internet e acesso aos provedores de LLM.</li>
                         </ul>
                       </div>
@@ -277,7 +277,7 @@ jbang mk8 onboard kiwi --check</code></pre>
                       <li><strong>LLM API key required:</strong> Kiwi's default recipe uses OpenRouter (<code>OPENROUTER_API_KEY</code>) and requires an active key with credits. Other OpenAI-compatible providers or local Ollama can be configured per plugin.</li>
                       <li><strong>Web search requires Brave Search:</strong> Built-in web search (<code>tool-search</code>) needs a <code>BRAVE_API_KEY</code>. Without it, local tools, code, files, and workflows still operate normally.</li>
                       <li><strong>Optional integrations require external setup:</strong> Browser automation, PDFs, and charts require Edge/Chrome or Chromium during onboarding; channels such as Telegram, Discord (beta), and Gmail require your own bot tokens or OAuth credentials.</li>
-                      <li><strong>Multi-process runtime &amp; cold starts:</strong> Each plugin runs in its own Java 21+ / JBang OS process over Unix Domain Sockets. The first launch downloads and compiles Maven dependencies, and running many plugins uses more RAM than a single monolithic binary.</li>
+                      <li><strong>Multi-process runtime &amp; cold starts:</strong> Each plugin runs in its own Java 26+ / JBang OS process over Unix Domain Sockets. The first launch downloads and compiles Maven dependencies, and running many plugins uses more RAM than a single monolithic binary.</li>
                       <li><strong>Local execution with remote models:</strong> Plugins, workspace state, and scheduled tasks run locally on your machine, while default reasoning requires internet access to remote LLM providers.</li>
                     </ul>
                   </div>
@@ -377,8 +377,8 @@ jbang mk8 onboard kiwi --check</code></pre>
                 esc(profile.login()),
                 t(lang, "Project Structure", "Estrutura dos Projetos"),
                 t(lang,
-                        "Structural event-driven microkernel layer in Java 21+ over Unix Domain Sockets, with an interceptor chain and plugin SDK.",
-                        "Camada estrutural de microkernel orientado a eventos em Java 21+ sobre Unix Domain Sockets, com cadeia de interceptors e SDK de plugins."),
+                        "Structural event-driven microkernel layer in Java 26+ over Unix Domain Sockets, with an interceptor chain and plugin SDK.",
+                        "Camada estrutural de microkernel orientado a eventos em Java 26+ sobre Unix Domain Sockets, com cadeia de interceptors e SDK de plugins."),
                 t(lang,
                         "Multi-agent application built on top of MK8, combining OS-level tools, persistent system services, and remote LLM providers.",
                         "Aplicação multi-agente construída sobre o MK8, combinando ferramentas no sistema operacional, serviços persistentes e provedores remotos de LLM."),
@@ -1377,7 +1377,7 @@ Output: %s</code></pre>
 
     private static String aiPromptText() {
         return """
-                Create an MK8 MicroKernel plugin (Java 21+ / JBang) compatible with https://mk8.tools and package it as a ready-to-upload .zip bundle.
+                Create an MK8 MicroKernel plugin (Java 26+ / JBang) compatible with https://mk8.tools and package it as a ready-to-upload .zip bundle.
 
                 ## Goal
                 [DESCRIBE THE DESIRED PLUGIN FUNCTIONALITY HERE]
@@ -1754,14 +1754,14 @@ Output: %s</code></pre>
                       <h1>Install MK8 &amp; Kiwi — Quickstart</h1>
                       <p class="lead" style="margin:0;">
                         Set up the MK8 microkernel and the Kiwi multi-agent application on Windows, macOS, or Linux.
-                        Every plugin runs as its own OS process launched by <strong>JBang</strong> on Java 21+.
+                        Every plugin runs as its own OS process launched by <strong>JBang</strong> on Java 26+.
                       </p>
                     </div>
                   </div>
 
                   <h2>1. Prerequisites</h2>
                   <ul>
-                    <li><strong>JDK 21 or newer</strong> (<code>java -version</code>) &mdash; auto-installed on Windows via <code>winget</code> if missing.</li>
+                    <li><strong>JDK 26 or newer</strong> (<code>java -version</code>) &mdash; auto-installed on Windows via <code>winget</code> if missing.</li>
                     <li><strong>JBang</strong> on your <code>PATH</code> (<code>jbang version</code>) &mdash; auto-installed by the setup script if missing.</li>
                     <li><strong>git</strong> (<code>git --version</code>) &mdash; auto-installed on Windows via <code>winget</code> if missing; on macOS/Linux install it first (<code>brew install git</code>, <code>apt install git</code>).</li>
                     <li><strong>LLM API key:</strong> Kiwi agents use OpenRouter by default (<code>OPENROUTER_API_KEY</code>) or any OpenAI-compatible provider.</li>
@@ -1804,7 +1804,7 @@ jbang mk8 start kiwi</code></pre>
 
                   <h2>3. What the Installer Does</h2>
                   <ol>
-                    <li>Checks for JDK 21+, git and JBang (installing what it can if absent).</li>
+                    <li>Checks for JDK 26+, git and JBang (installing what it can if absent).</li>
                     <li>Puts the MK8 platform at its latest release (a tag <code>vX.Y.Z</code> of <code>https://github.com/gazolla/MK8.git</code>) in <code>~/.mk8/platform</code>, next to the package cache <code>~/.mk8/cache</code>.</li>
                     <li>Builds Kiwi from its recipe on mk8.tools (<code>jbang mk8 new kiwi kiwi</code>): every plugin downloaded and SHA-256 checked, compiled, booted and tested before <code>~/.mk8/platform/projects/kiwi</code> exists; then offers the onboarding.</li>
                     <li>Adds two commands in <code>%USERPROFILE%\\.kiwi\\bin</code> (Windows) or <code>~/.local/bin</code> (macOS/Linux): <code>kiwi</code> starts Kiwi, <code>mk8</code> runs any platform command from any folder.</li>
@@ -1883,14 +1883,14 @@ mk8 apps</code></pre>
                       <h1>Instalar MK8 &amp; Kiwi — Quickstart</h1>
                       <p class="lead" style="margin:0;">
                         Configure o microkernel MK8 e a aplicação multi-agente Kiwi no Windows, macOS ou Linux.
-                        Cada plugin roda em seu próprio processo do SO via <strong>JBang</strong> sobre Java 21+.
+                        Cada plugin roda em seu próprio processo do SO via <strong>JBang</strong> sobre Java 26+.
                       </p>
                     </div>
                   </div>
 
                   <h2>1. Pré-requisitos</h2>
                   <ul>
-                    <li><strong>JDK 21 ou superior</strong> (<code>java -version</code>) &mdash; instalado automaticamente no Windows via <code>winget</code> se faltar.</li>
+                    <li><strong>JDK 26 ou superior</strong> (<code>java -version</code>) &mdash; instalado automaticamente no Windows via <code>winget</code> se faltar.</li>
                     <li><strong>JBang</strong> no <code>PATH</code> (<code>jbang version</code>) &mdash; instalado automaticamente pelo script se faltar.</li>
                     <li><strong>git</strong> (<code>git --version</code>) &mdash; instalado automaticamente no Windows via <code>winget</code> se faltar; no macOS/Linux, instale antes (<code>brew install git</code>, <code>apt install git</code>).</li>
                     <li><strong>Chave de LLM:</strong> os agentes do Kiwi usam OpenRouter por padrão (<code>OPENROUTER_API_KEY</code>) ou qualquer provedor compatível com OpenAI.</li>
@@ -1933,7 +1933,7 @@ jbang mk8 start kiwi</code></pre>
 
                   <h2>3. O que o instalador faz</h2>
                   <ol>
-                    <li>Verifica JDK 21+, git e JBang (instalando o que puder se faltar).</li>
+                    <li>Verifica JDK 26+, git e JBang (instalando o que puder se faltar).</li>
                     <li>Põe a plataforma MK8 na última versão (uma tag <code>vX.Y.Z</code> de <code>https://github.com/gazolla/MK8.git</code>) em <code>~/.mk8/platform</code>, ao lado do cache de pacotes <code>~/.mk8/cache</code>.</li>
                     <li>Monta o Kiwi a partir da receita no mk8.tools (<code>jbang mk8 new kiwi kiwi</code>): cada plugin baixado e conferido pelo SHA-256, compilado, iniciado e testado antes de <code>~/.mk8/platform/projects/kiwi</code> existir; depois oferece o onboarding.</li>
                     <li>Cria dois comandos em <code>%USERPROFILE%\\.kiwi\\bin</code> (Windows) ou <code>~/.local/bin</code> (macOS/Linux): <code>kiwi</code> inicia o Kiwi, <code>mk8</code> roda qualquer comando da plataforma de qualquer pasta.</li>
