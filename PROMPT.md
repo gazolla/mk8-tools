@@ -22,8 +22,8 @@ Ele resolve duas necessidades em um único serviço:
 - **Repositório GitHub:** separado do `gazolla/MK8` (ex.: `gazolla/mk8-tools`), para ter ciclo de deploy e stack independentes.
 - **Hospedagem:** **Railway** (domínio customizado `https://mk8.tools` com TLS automático).
 - **Stack escolhida:**
-  - **Backend + Web:** **Java 21 + Javalin 6** (leve, rápido, sem peso de framework pesado; HTML/templates server-side + API JSON no mesmo processo).
-  - **Build e Deploy:** **Maven (`pom.xml` + Maven Wrapper `mvnw`)** e **`Dockerfile`** multi-stage (`maven:3.9-eclipse-temurin-21` → `eclipse-temurin:21-jre`) para build reproduzível no Railway e localmente.
+  - **Backend + Web:** **Java 26 + Javalin 6** (leve, rápido, sem peso de framework pesado; HTML/templates server-side + API JSON no mesmo processo).
+  - **Build e Deploy:** **Maven (`pom.xml` + Maven Wrapper `mvnw`)** e **`Dockerfile`** multi-stage (`maven:3.9-eclipse-temurin-26` → `eclipse-temurin:26-jre`) para build reproduzível no Railway e localmente.
   - **Banco de Dados:** **PostgreSQL** (gerenciado no Railway) para criadores, plugins, versões, tags e métricas.
   - **Armazenamento de Pacotes (`.zip`):** **Railway Bucket (S3-compatível)** em produção, com fallback transparente para diretório local (`./storage/`) em desenvolvimento/testes.
   - **Autenticação de Criadores:** **GitHub OAuth** (vincula cada plugin a um `@username` real do GitHub, evitando spam e garantindo autoria).

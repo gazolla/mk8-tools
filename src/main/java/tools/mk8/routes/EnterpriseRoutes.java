@@ -110,7 +110,7 @@ public class EnterpriseRoutes {
         Lang lang = resolveLang(ctx);
         String body = """
                 <section class="hero">
-                  <p class="hint" style="text-transform:uppercase;letter-spacing:0.08em;">MK8 Enterprise · Pure Java 21+ On-Premise AI &amp; MCP Platform</p>
+                  <p class="hint" style="text-transform:uppercase;letter-spacing:0.08em;">MK8 Enterprise · Pure Java 26+ On-Premise AI &amp; MCP Platform</p>
                   <h1>%s</h1>
                   <p class="lead">%s</p>
                   <div class="actions-row">
@@ -138,8 +138,8 @@ public class EnterpriseRoutes {
                         "Run, govern, and audit AI agents and MCP servers on-premise.",
                         "Execute, governe e audite agentes de IA e servidores MCP on-premise."),
                 t(lang,
-                        "A lightweight Java 21+ microkernel over Unix Domain Sockets: isolated processes, zero secrets in the LLM, 99% deterministic zero-LLM workflows, declarative recipes without post-install scripts, and EU compliance readiness (DORA, EU AI Act, GDPR, ViDA).",
-                        "Um microkernel leve em Java 21+ sobre Unix Domain Sockets: processos isolados, zero senhas no LLM, 99% de fluxos determinísticos sem custo de LLM, receitas declarativas sem scripts post-install e prontidão regulatória UE (DORA, EU AI Act, GDPR, ViDA)."),
+                        "A lightweight Java 26+ microkernel over Unix Domain Sockets: isolated processes, zero secrets in the LLM, 99% deterministic zero-LLM workflows, declarative recipes without post-install scripts, and EU compliance readiness (DORA, EU AI Act, GDPR, ViDA).",
+                        "Um microkernel leve em Java 26+ sobre Unix Domain Sockets: processos isolados, zero senhas no LLM, 99% de fluxos determinísticos sem custo de LLM, receitas declarativas sem scripts post-install e prontidão regulatória UE (DORA, EU AI Act, GDPR, ViDA)."),
                 t(lang, "Book 15-min Architecture Walkthrough", "Agendar Walkthrough de 15 min"),
                 t(lang, "Compare OSS vs. Enterprise", "Comparar OSS vs. Enterprise"),
                 t(lang, "EU Compliance Matrix", "Matriz Regulatória UE"),

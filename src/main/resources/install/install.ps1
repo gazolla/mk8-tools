@@ -20,10 +20,11 @@ $mk8Home  = if ($env:MK8_HOME) { $env:MK8_HOME } else { Join-Path $env:USERPROFI
 $binDir   = if ($env:MK8_BIN)  { $env:MK8_BIN }  else { Join-Path $env:USERPROFILE ".kiwi\bin" }
 $platform = Join-Path $mk8Home "platform"
 $app      = "kiwi"
+$javaMin  = 26
 
 Write-Host "Installing MK8 & Kiwi..." -ForegroundColor Cyan
 
-# -- Prerequisites: Java 21+, JBang, git --------------------------------------
+# -- Prerequisites: Java 26+, JBang, git --------------------------------------
 function Refresh-Path {
     $env:PATH = [Environment]::GetEnvironmentVariable("PATH", "Machine") + ";" +
                 [Environment]::GetEnvironmentVariable("PATH", "User") + ";" + $env:PATH
@@ -36,12 +37,12 @@ function Java-Major {
     return 0
 }
 
-if ((Java-Major) -lt 21) {
-    if (-not (Get-Command winget -ErrorAction SilentlyContinue)) { Fail "Java 21+ is required: install it from https://adoptium.net/ and run this again." }
-    Write-Host "Installing Java 21 (Eclipse Temurin) with winget..." -ForegroundColor Yellow
-    winget install --id EclipseAdoptium.Temurin.21.JDK -e --accept-package-agreements --accept-source-agreements
+if ((Java-Major) -lt $javaMin) {
+    if (-not (Get-Command winget -ErrorAction SilentlyContinue)) { Fail "Java $javaMin+ is required: install it from https://adoptium.net/temurin/releases/?version=$javaMin and run this again." }
+    Write-Host "Installing Java $javaMin (Eclipse Temurin) with winget..." -ForegroundColor Yellow
+    winget install --id "EclipseAdoptium.Temurin.$javaMin.JDK" -e --accept-package-agreements --accept-source-agreements
     Refresh-Path
-    if ((Java-Major) -lt 21) { Fail "Java 21 was installed, but this terminal does not see it yet: open a new terminal and run this again." }
+    if ((Java-Major) -lt $javaMin) { Fail "Java $javaMin was installed, but this terminal does not see it yet: open a new terminal and run this again." }
 }
 
 if (-not (Get-Command git -ErrorAction SilentlyContinue)) {

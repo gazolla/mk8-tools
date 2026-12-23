@@ -17,20 +17,21 @@ MK8_HOME="${MK8_HOME:-$HOME/.mk8}"
 BIN_DIR="${MK8_BIN:-$HOME/.local/bin}"
 PLATFORM="$MK8_HOME/platform"
 APP="kiwi"
+JAVA_MIN=26
 
 fail() { echo "$*" >&2; exit 1; }
 
 echo "Installing MK8 & Kiwi..."
 
-# -- Prerequisites: Java 21+, git, JBang ---------------------------------------
+# -- Prerequisites: Java 26+, git, JBang ---------------------------------------
 java_major() {
   command -v java >/dev/null 2>&1 || { echo 0; return; }
   # No sed branch ('t'): macOS's sed reads what follows it as a label name.
   v="$(java -version 2>&1 | head -n 1 | sed -n -E 's/.*version "(1\.)?([0-9]+).*/\2/p')"
   echo "${v:-0}"
 }
-[ "$(java_major)" -ge 21 ] 2>/dev/null \
-  || fail "Java 21+ is required: install it from https://adoptium.net/ (or your package manager) and run this again."
+[ "$(java_major)" -ge "$JAVA_MIN" ] 2>/dev/null \
+  || fail "Java $JAVA_MIN+ is required: install it from https://adoptium.net/temurin/releases/?version=$JAVA_MIN (or your package manager) and run this again."
 command -v git >/dev/null 2>&1 \
   || fail "git is required: install it (e.g. apt install git, brew install git) and run this again."
 # Installed before, in a shell that has not read its profile yet:
