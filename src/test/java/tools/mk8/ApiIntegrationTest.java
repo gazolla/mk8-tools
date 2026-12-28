@@ -107,6 +107,25 @@ class ApiIntegrationTest {
                 assertTrue(html.contains("Manual de Uso do MK8 &amp; Kiwi"));
                 assertTrue(html.contains("href=\"/commands"));
             }
+            try (var res = client.get("/interface")) {
+                assertEquals(200, res.code());
+                String html = res.body().string();
+                assertTrue(html.contains("<html lang=\"en\">"));
+                assertTrue(html.contains("Dashboard &amp; MK8Builder"));
+                assertTrue(html.contains("/img/dashboard-overview.png"));
+                assertTrue(html.contains("/img/dashboard-workflows.png"));
+                assertTrue(html.contains("/img/dashboard-traces.png"));
+                assertTrue(html.contains("/img/builder-map.png"));
+                assertTrue(html.contains("/img/builder-agents.png"));
+                assertTrue(html.contains("/img/builder-keys.png"));
+            }
+            try (var res = client.get("/interface?lang=pt")) {
+                assertEquals(200, res.code());
+                String html = res.body().string();
+                assertTrue(html.contains("<html lang=\"pt-BR\">"));
+                assertTrue(html.contains("Dashboard do Kiwi"));
+                assertTrue(html.contains("MK8Builder"));
+            }
             try (var res = client.get("/commands?lang=pt")) {
                 assertEquals(200, res.code());
                 String html = res.body().string();

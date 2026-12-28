@@ -76,6 +76,7 @@ public class WebRoutes {
         app.get("/install", this::installPage);
         app.get("/manual", this::manualPage);
         app.get("/commands", this::commandsPage);
+        app.get("/interface", this::interfacePage);
         app.get("/docs", this::docs);
         app.get("/create", this::createPage);
         app.get("/about", this::aboutPage);
@@ -221,6 +222,11 @@ public class WebRoutes {
     private void commandsPage(Context ctx) {
         SessionService.SessionUser user = authRoutes.currentUser(ctx).orElse(null);
         sendHtml(ctx, user, renderer.renderCommands(user, resolveLang(ctx)));
+    }
+
+    private void interfacePage(Context ctx) {
+        SessionService.SessionUser user = authRoutes.currentUser(ctx).orElse(null);
+        sendHtml(ctx, user, renderer.renderInterface(user, resolveLang(ctx)));
     }
 
     private void docs(Context ctx) {
