@@ -60,8 +60,9 @@ class ApiIntegrationTest {
                 String html = res.body().string();
                 assertTrue(html.contains("<html lang=\"en\">"));
                 assertTrue(html.contains("Explore plugins"));
-                assertTrue(html.contains("MK8 MicroKernel"));
-                assertTrue(html.contains("/img/hero-architecture-3d.png"));
+                assertTrue(html.contains("<h1>MK8 &amp; Kiwi</h1>"));
+                assertTrue(html.contains("irm https://mk8.tools/install.ps1 | iex"));
+                assertTrue(html.contains("curl -fsSL https://mk8.tools/install.sh | bash"));
                 assertTrue(html.contains("jbang mk8 new kiwi kiwi"));
                 assertTrue(html.contains("jbang mk8 onboard kiwi"));
                 assertFalse(html.contains("Layered Architecture"));
@@ -73,9 +74,51 @@ class ApiIntegrationTest {
                 assertTrue(html.contains("<time datetime=\""));
                 assertFalse(html.contains("Catalog updated "));
                 assertFalse(html.contains("${maven.build.timestamp}"));
-                assertTrue(html.contains("Recipes &amp; On-the-Fly Customization"));
-                assertTrue(html.contains("Requirements, Current Limitations &amp; Active Evolution"));
-                assertTrue(html.contains("OPENROUTER_API_KEY") && html.contains("BRAVE_API_KEY"));
+                assertTrue(html.contains("OpenRouter") && html.contains("OPENROUTER_API_KEY"));
+                assertTrue(html.contains("Brave Search") && html.contains("BRAVE_API_KEY"));
+                assertTrue(html.contains("Telegram") && html.contains("TELEGRAM_BOT_TOKEN"));
+                assertTrue(html.contains("All control in your hands"));
+                assertTrue(html.contains("href=\"/commands\""));
+                assertTrue(html.contains("Recipes and runtime customization"));
+            }
+            try (var res = client.get("/commands")) {
+                assertEquals(200, res.code());
+                String html = res.body().string();
+                assertTrue(html.contains("<html lang=\"en\">"));
+                assertTrue(html.contains("All control in your hands"));
+                assertTrue(html.contains("id=\"1-install-and-update\""));
+                assertTrue(html.contains("id=\"2-the-mk8-command\""));
+                assertTrue(html.contains("jbang mk8 new kiwi kiwi"));
+                assertTrue(html.contains("href=\"/manual\""));
+                assertTrue(html.contains("/lang/pt"));
+            }
+            try (var res = client.get("/manual")) {
+                assertEquals(200, res.code());
+                String html = res.body().string();
+                assertTrue(html.contains("<html lang=\"en\">"));
+                assertTrue(html.contains("MK8 &amp; Kiwi User Manual"));
+                assertTrue(html.contains("id=\"1-what-mk8-and-kiwi-are\""));
+                assertTrue(html.contains("href=\"/commands#in-the-console\""));
+            }
+            try (var res = client.get("/manual?lang=pt")) {
+                assertEquals(200, res.code());
+                String html = res.body().string();
+                assertTrue(html.contains("<html lang=\"pt-BR\">"));
+                assertTrue(html.contains("Manual de Uso do MK8 &amp; Kiwi"));
+                assertTrue(html.contains("href=\"/commands"));
+            }
+            try (var res = client.get("/commands?lang=pt")) {
+                assertEquals(200, res.code());
+                String html = res.body().string();
+                assertTrue(html.contains("<html lang=\"pt-BR\">"));
+                assertTrue(html.contains("Todo controle em suas mãos"));
+                assertTrue(html.contains("id=\"1-instalar-e-atualizar\""));
+                assertTrue(html.contains("/lang/en"));
+            }
+            try (var res = client.request("/lang/en", req -> req.get().header("Referer", "http://localhost:8080/commands?lang=pt&foo=bar"))) {
+                assertEquals(200, res.code());
+                // Redirect strips ?lang=pt so the newly set mk8_lang=en cookie takes effect while preserving other params
+                assertEquals("/commands?foo=bar", res.request().url().encodedPath() + (res.request().url().encodedQuery() != null ? "?" + res.request().url().encodedQuery() : ""));
             }
             try (var res = client.get("/install")) {
                 assertEquals(200, res.code());
@@ -104,8 +147,9 @@ class ApiIntegrationTest {
                 assertTrue(html.contains("Explorar plugins"));
                 assertTrue(html.contains("Site atualizado em "));
                 assertTrue(html.contains("Atualizado em <time"));
-                assertTrue(html.contains("Receitas &amp; Customização On the Fly"));
-                assertTrue(html.contains("Requisitos, Limitações Atuais &amp; Evolução Constante"));
+                assertTrue(html.contains("Todo controle em suas mãos"));
+                assertTrue(html.contains("OpenRouter") && html.contains("Brave Search") && html.contains("Telegram"));
+                assertTrue(html.contains("Receitas e customização em uso"));
             }
             try (var res = client.get("/install.ps1")) {
                 assertEquals(200, res.code());

@@ -110,13 +110,13 @@ public class EnterpriseRoutes {
         Lang lang = resolveLang(ctx);
         String body = """
                 <section class="hero">
-                  <p class="hint" style="text-transform:uppercase;letter-spacing:0.08em;">MK8 Enterprise · Pure Java 26+ On-Premise AI &amp; MCP Platform</p>
+                  <div class="hero-pill"><span>MK8 Enterprise · Java 26+ · On-Premise</span></div>
                   <h1>%s</h1>
                   <p class="lead">%s</p>
                   <div class="actions-row">
                     <a class="btn btn-primary" href="/enterprise/contact">%s</a>
-                    <a class="btn" href="/enterprise/plans">%s</a>
-                    <a class="btn" href="/enterprise/compliance">%s</a>
+                    <a class="btn btn-ghost" href="/enterprise/plans">%s</a>
+                    <a class="btn btn-ghost" href="/enterprise/compliance">%s</a>
                   </div>
                 </section>
                 <section class="grid" style="margin-top:2rem;">
@@ -138,22 +138,22 @@ public class EnterpriseRoutes {
                         "Run, govern, and audit AI agents and MCP servers on-premise.",
                         "Execute, governe e audite agentes de IA e servidores MCP on-premise."),
                 t(lang,
-                        "A lightweight Java 26+ microkernel over Unix Domain Sockets: isolated processes, zero secrets in the LLM, 99% deterministic zero-LLM workflows, declarative recipes without post-install scripts, and EU compliance readiness (DORA, EU AI Act, GDPR, ViDA).",
-                        "Um microkernel leve em Java 26+ sobre Unix Domain Sockets: processos isolados, zero senhas no LLM, 99% de fluxos determinísticos sem custo de LLM, receitas declarativas sem scripts post-install e prontidão regulatória UE (DORA, EU AI Act, GDPR, ViDA)."),
-                t(lang, "Book 15-min Architecture Walkthrough", "Agendar Walkthrough de 15 min"),
+                        "Java 26+ microkernel over Unix Domain Sockets: process isolation, credentials kept outside the LLM, deterministic Java workflows, declarative recipes without post-install scripts, and controls mapped to DORA, EU AI Act, GDPR, and ViDA.",
+                        "Microkernel em Java 26+ sobre Unix Domain Sockets: isolamento por processo, credenciais fora do LLM, fluxos determinísticos em Java, receitas declarativas sem scripts post-install e controles mapeados para DORA, EU AI Act, GDPR e ViDA."),
+                t(lang, "Schedule 15-min Architecture Walkthrough", "Agendar Walkthrough de 15 min"),
                 t(lang, "Compare OSS vs. Enterprise", "Comparar OSS vs. Enterprise"),
                 t(lang, "EU Compliance Matrix", "Matriz Regulatória UE"),
-                t(lang, "Buyer-Based Open Core (Zero Fork)", "Open Core sem Fork"),
-                t(lang, "Apache 2.0 core and community catalog. Commercial interceptors and private registry modules attach dynamically via EXTRA_SOURCES without modifying Kernel.java.",
-                        "Núcleo e catálogo comunitário em Apache 2.0. Interceptors comerciais e módulos privados acoplam-se dinamicamente via EXTRA_SOURCES sem alterar Kernel.java."),
-                t(lang, "99% Deterministic, Zero-LLM Cost", "99% Determinístico, Custo Zero de LLM"),
-                t(lang, "Java system plugins and idempotent tools watch events in milliseconds at zero token cost; LLMs wake up only for real anomalies or human-approved actions.",
-                        "Plugins Java contínuos e ferramentas idempotentes vigiam eventos em milissegundos a custo zero de tokens; LLMs acordam apenas em anomalias reais ou ações aprovadas."),
-                t(lang, "Tamper-Evident Audit &amp; Air-Gap Ready", "Auditoria Imutável &amp; Pronto para Air-Gap"),
-                t(lang, "Cryptographic SHA-256 hash-chain audit trails, Ed25519 offline license verification, human approval locks, and Private Registry support for sovereign environments.",
-                        "Trilha de auditoria com hash-chain SHA-256, validação offline de licença Ed25519, travas de aprovação humana e Private Registry para ambientes soberanos.")
+                t(lang, "Open Core without Forking", "Open Core sem Fork"),
+                t(lang, "Apache 2.0 core and public catalog. Commercial interceptors and private registry modules attach via EXTRA_SOURCES without modifying Kernel.java.",
+                        "Núcleo e catálogo público em Apache 2.0. Interceptors comerciais e módulos privados conectam-se via EXTRA_SOURCES sem alterar Kernel.java."),
+                t(lang, "Deterministic Workflows First", "Fluxos Determinísticos Primeiro"),
+                t(lang, "Java system plugins and tools handle routine events locally without token cost; LLMs are invoked only when reasoning is needed or after human approval.",
+                        "Plugins Java e ferramentas tratam eventos rotineiros localmente sem custo de tokens; LLMs são chamados apenas quando há necessidade de raciocínio ou após aprovação humana."),
+                t(lang, "Hash-Chain Audit &amp; Offline Operation", "Auditoria em Hash-Chain e Operação Offline"),
+                t(lang, "SHA-256 hash-chain audit logs, Ed25519 offline license verification, human approval locks, and Private Registry support for restricted networks.",
+                        "Logs de auditoria com hash-chain SHA-256, validação offline de licença Ed25519, travas de aprovação humana e Private Registry para redes restritas.")
         );
-        renderEnterprise(ctx, t(lang, "MK8 Enterprise — Governed Java AI & MCP Platform", "MK8 Enterprise — Plataforma Java Governada de IA & MCP"), "/enterprise", lang, body);
+        renderEnterprise(ctx, t(lang, "MK8 Enterprise — Java AI & MCP Platform", "MK8 Enterprise — Plataforma Java de IA & MCP"), "/enterprise", lang, body);
     }
 
     private void useCasesPage(Context ctx) {
@@ -182,21 +182,21 @@ public class EnterpriseRoutes {
                   </div>
                 </section>
                 """.formatted(
-                t(lang, "Enterprise Use Cases in Europe", "Casos de Uso Enterprise na Europa"),
-                t(lang, "Concrete, production-oriented Java AI workflows designed for regulated teams.",
-                        "Fluxos reais de IA em Java desenhados para equipes reguladas."),
-                t(lang, "Secure AI &amp; MCP Gatekeeper", "Porteiro Seguro para IA &amp; MCP"),
-                t(lang, "Isolate every MCP server and internal tool in its own process, keep credentials inside the Vault away from LLMs, and require human approval for write operations.",
-                        "Isole cada servidor MCP e ferramenta interna em seu próprio processo, mantenha senhas no Vault longe do LLM e exija aprovação humana em operações sensíveis."),
-                t(lang, "24/7 SRE &amp; Security Watch (99% Zero-LLM)", "Vigia 24/7 SRE &amp; Segurança (99% Zero-LLM)"),
-                t(lang, "Continuous Java monitors handle 99% of telemetry at zero token cost; specialist agents investigate only real anomalies under hard FinOps token caps.",
-                        "Monitores Java contínuos tratam 99% da telemetria a custo zero; agentes especialistas investigam apenas anomalias reais sob teto rígido de FinOps."),
+                t(lang, "Enterprise Use Cases", "Casos de Uso Enterprise"),
+                t(lang, "Java AI workflows structured for regulated environments.",
+                        "Fluxos de IA em Java estruturados para ambientes regulados."),
+                t(lang, "AI &amp; MCP Gatekeeper", "Gatekeeper para IA &amp; MCP"),
+                t(lang, "Run each MCP server and internal tool in its own process, keep credentials in the Vault outside the LLM, and require human approval for write operations.",
+                        "Execute cada servidor MCP e ferramenta interna em processo próprio, mantenha credenciais no Vault fora do LLM e exija aprovação humana em operações de escrita."),
+                t(lang, "24/7 SRE &amp; Security Monitoring", "Monitoramento 24/7 de SRE e Segurança"),
+                t(lang, "Java monitors process routine telemetry locally without token cost; specialist agents investigate anomalies under explicit FinOps token limits.",
+                        "Monitores em Java processam telemetria rotineira localmente sem custo de tokens; agentes especialistas investigam anomalias sob limites explícitos de FinOps."),
                 t(lang, "EU E-Invoicing Reconciliation (EN 16931)", "Conferência de Faturas Eletrônicas UE (EN 16931)"),
-                t(lang, "Extract PDFs and structured XML (ZUGFeRD / Factur-X), compute 100% of math in exact Java BigDecimal, detect duplicates, and enforce manager PAdES approval.",
-                        "Extraia PDFs e XML estruturado (ZUGFeRD / Factur-X), faça 100% dos cálculos em Java BigDecimal exato, detecte duplicidades e exija aprovação PAdES."),
-                t(lang, "Java Consultancy Enablement (B2B2B)", "Acelerador para Consultorias Java (B2B2B)"),
-                t(lang, "Ship governed, auditable AI projects in banks and enterprises using Apache 2.0 core, a 5-deck English enablement track, and Private Registry namespaces.",
-                        "Entregue projetos de IA governados e auditáveis em bancos e grandes empresas usando o núcleo Apache 2.0, trilha de 5 decks e namespaces privados.")
+                t(lang, "Parse PDFs and structured XML (ZUGFeRD / Factur-X), run calculations in Java BigDecimal, detect duplicates, and require manager PAdES approval.",
+                        "Extraia PDFs e XML estruturado (ZUGFeRD / Factur-X), execute cálculos em Java BigDecimal, detecte duplicidades e exija aprovação PAdES."),
+                t(lang, "Java Consultancy Delivery (B2B2B)", "Entrega para Consultorias Java (B2B2B)"),
+                t(lang, "Deliver auditable AI deployments in regulated organizations using the Apache 2.0 core, a 5-deck enablement track, and Private Registry namespaces.",
+                        "Entregue implantações auditáveis em organizações reguladas usando o núcleo Apache 2.0, trilha de 5 decks e namespaces privados.")
         );
         renderEnterprise(ctx, t(lang, "Use Cases — MK8 Enterprise", "Casos de Uso — MK8 Enterprise"), "/enterprise/use-cases", lang, body);
     }
@@ -238,28 +238,28 @@ public class EnterpriseRoutes {
                   </div>
                 </section>
                 """.formatted(
-                t(lang, "EU Regulatory &amp; Security Readiness", "Prontidão Regulatória e Segurança UE"),
-                t(lang, "Built from day one for InfoSec, CISO, and DPO review.",
-                        "Construído desde o início para aprovação de InfoSec, CISO e DPO."),
+                t(lang, "EU Regulatory &amp; Security Mapping", "Mapeamento Regulatório e Segurança UE"),
+                t(lang, "Technical controls mapped for InfoSec, CISO, and DPO review.",
+                        "Controles técnicos mapeados para revisão de InfoSec, CISO e DPO."),
                 t(lang, "Regulation", "Regulação"),
-                t(lang, "Key Requirement", "Exigência Principal"),
-                t(lang, "MK8 Structural Control", "Controle Estrutural no MK8"),
+                t(lang, "Requirement", "Exigência"),
+                t(lang, "MK8 Control", "Controle no MK8"),
                 t(lang, "Operational resilience, fault isolation, incident traceability.",
                         "Resiliência operacional, isolamento de falhas e rastreabilidade de incidentes."),
-                t(lang, "Process-isolated UDS plugins, supervision, triage, tamper-evident audit chain.",
-                        "Plugins isolados por processo sobre UDS, supervisão, triage e trilha de auditoria imutável."),
-                t(lang, "Effective human oversight, technical documentation, immutable logs.",
-                        "Supervisão humana efetiva, documentação técnica e logs imutáveis."),
+                t(lang, "Process-isolated UDS plugins, supervision, triage, hash-chain audit log.",
+                        "Plugins isolados por processo sobre UDS, supervisão, triage e log de auditoria em hash-chain."),
+                t(lang, "Human oversight, technical documentation, tamper-evident logs.",
+                        "Supervisão humana, documentação técnica e logs verificáveis."),
                 t(lang, "Hash-locked human approvals, AuditEnterprise hash-chain + Ed25519 checkpoints, declarative recipes.",
                         "Aprovação humana travada por hash, hash-chain + checkpoints Ed25519 no AuditEnterprise e receitas declarativas."),
-                t(lang, "Human review on automated decisions, data minimization, sovereignty.",
-                        "Revisão humana em decisões automatizadas, minimização e soberania de dados."),
+                t(lang, "Human review on automated decisions, data minimization, data locality.",
+                        "Revisão humana em decisões automatizadas, minimização e localidade de dados."),
                 t(lang, "On-premise / --offline mode, Vault secrets outside LLM, secret redaction and PII controls.",
                         "Modo on-premise / --offline, segredos no Vault fora do LLM, redação automática e controles de PII."),
                 t(lang, "Structured e-invoicing, exact accounting math, anti-fraud controls.",
                         "Fatura eletrônica estruturada, cálculo exato e controle antifraude."),
-                t(lang, "Exact BigDecimal math in Java, deduplication, manager approval + PAdES signature.",
-                        "Matemática exata em Java BigDecimal, deduplicação e aprovação gerencial + assinatura PAdES.")
+                t(lang, "Java BigDecimal calculations, deduplication, manager approval + PAdES signature.",
+                        "Cálculos em Java BigDecimal, deduplicação e aprovação gerencial + assinatura PAdES.")
         );
         renderEnterprise(ctx, t(lang, "Compliance — MK8 Enterprise", "Compliance — MK8 Enterprise"), "/enterprise/compliance", lang, body);
     }
@@ -299,14 +299,14 @@ public class EnterpriseRoutes {
                 </section>
                 """.formatted(
                 t(lang, "Plans &amp; Licensing", "Planos e Licenciamento"),
-                t(lang, "Transparent Open Core: audit the Apache 2.0 kernel freely, upgrade for enterprise governance, private registry, and SLA.",
-                        "Open Core transparente: audite o núcleo Apache 2.0 livremente e evolua para governança enterprise, private registry e SLA."),
+                t(lang, "Apache 2.0 core with optional commercial extensions for governance, private registry, and SLA.",
+                        "Núcleo Apache 2.0 com extensões comerciais opcionais para governança, private registry e SLA."),
                 t(lang, "Capability", "Capacidade"),
                 t(lang, "Commercial Model", "Modelo Comercial"),
                 t(lang, "Co-sell / Revshare", "Co-venda / Parceiro"),
                 t(lang, "Pilot scope", "Escopo piloto"),
                 t(lang, "Public overview", "Resumo público"),
-                t(lang, "Request a Paid Pilot or Architecture Walkthrough", "Solicitar Piloto Pago ou Walkthrough")
+                t(lang, "Request a Pilot or Architecture Walkthrough", "Solicitar Piloto ou Walkthrough")
         );
         renderEnterprise(ctx, t(lang, "Plans — MK8 Enterprise", "Planos — MK8 Enterprise"), "/enterprise/plans", lang, body);
     }
@@ -350,12 +350,12 @@ jbang mk8 recipes</code></pre>
                   </article>
                 </section>
                 """.formatted(
-                t(lang, "Talk to MK8 Enterprise", "Fale com o MK8 Enterprise"),
-                t(lang, "Start with a 15-minute architecture walkthrough or a scoped 4-week Paid Pilot.",
-                        "Comece com um walkthrough arquitetural de 15 minutos ou um Piloto Pago de 4 semanas."),
+                t(lang, "MK8 Enterprise Contact", "Contato MK8 Enterprise"),
+                t(lang, "Schedule a 15-minute architecture walkthrough or scope a 4-week pilot.",
+                        "Agende um walkthrough arquitetural de 15 minutos ou defina o escopo de um piloto de 4 semanas."),
                 t(lang, "Direct Contact", "Contato Direto"),
-                t(lang, "Ideal for Java engineering leaders, CISOs, and Java consultancies in Europe.",
-                        "Ideal para líderes de engenharia Java, CISOs e consultorias Java na Europa."),
+                t(lang, "For Java engineering teams, InfoSec/CISO reviews, and consultancy partners.",
+                        "Para equipes de engenharia Java, revisões de InfoSec/CISO e consultorias parceiras."),
                 cta.toString(),
                 t(lang, "Already an Enterprise Pilot or Customer?", "Já é cliente ou piloto Enterprise?"),
                 HtmlRenderer.esc(config.baseUrl())
@@ -1059,9 +1059,16 @@ export MK8_LICENSE_PUBKEY=&lt;base64-ed25519-pub&gt;</code></pre>
         }
     }
 
-    private static Lang resolveLang(Context ctx) {
+    private Lang resolveLang(Context ctx) {
         String q = ctx.queryParam("lang");
-        if (q != null && !q.isBlank()) return Lang.parse(q);
+        if (q != null && !q.isBlank()) {
+            Lang parsed = Lang.parse(q);
+            io.javalin.http.Cookie cookie = new io.javalin.http.Cookie(
+                    WebRoutes.LANG_COOKIE, parsed == Lang.PT ? "pt" : "en", "/", 365 * 24 * 3600, config.isHttps(), 0, true);
+            cookie.setSameSite(io.javalin.http.SameSite.LAX);
+            ctx.cookie(cookie);
+            return parsed;
+        }
         return Lang.parse(ctx.cookie(WebRoutes.LANG_COOKIE));
     }
 
