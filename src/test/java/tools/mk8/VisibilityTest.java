@@ -22,7 +22,14 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.List;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -45,12 +52,15 @@ class VisibilityTest {
     /** The store under test; the Postgres run overrides it. */
     RegistryRepository newRepository() { return new InMemoryRegistryRepository(); }
 
+    private AppConfig testConfig() {
+        return new AppConfig(0, "http://localhost", "", "test-session-secret-0123456789abcdef",
+                "", "", "", "", "", "", "us-east-1", tempDir.toString(), "", "test-admin-secret-token-123456", "", "");
+    }
+
     @BeforeEach
     void setUp() throws Exception {
         repo = newRepository();
-        AppConfig config = new AppConfig(0, "http://localhost", "", "test-session-secret-0123456789abcdef",
-                "", "", "", "", "", "", "us-east-1", tempDir.toString(), "", "test-admin-secret-token-123456", "", "");
-        app = App.createJavalin(config, mapper, repo, new LocalStorageService(tempDir));
+        app = App.createJavalin(testConfig(), mapper, repo, new LocalStorageService(tempDir));
         app.start(0);
         base = "http://localhost:" + app.port();
 
@@ -178,6 +188,42 @@ class VisibilityTest {
         assertTrue(repo.findPluginDetail("typo-tool", null).isEmpty());
     }
 
+    /** The same version sent twice at once: one is published, with its own bytes; the other is told it exists. */
+    @Test
+    void ofTwoUploadsOfOneVersionOnlyOneIsPublished() throws Exception {
+        CyclicBarrier bothChecked = new CyclicBarrier(2);
+        AtomicInteger arrivals = new AtomicInteger();
+        app.stop();
+        app = App.createJavalin(testConfig(), mapper, repo, new LocalStorageService(tempDir) {
+            @Override public void put(String key, byte[] data) {              // both passed the check; the second writes after the first is recorded
+                try {
+                    bothChecked.await(10, TimeUnit.SECONDS);
+                    if (arrivals.incrementAndGet() == 2) Thread.sleep(500);
+                } catch (Exception e) { throw new IllegalStateException(e); }
+                super.put(key, data);
+            }
+        });
+        app.start(0);
+        base = "http://localhost:" + app.port();
+
+        String publisher = publisherToken(author);
+        List<Integer> answers = new ArrayList<>();
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var one = pool.submit(() -> publishPlugin("race-tool", "1.0.0", null, publisher, "public class WeatherTool {}"));
+            var two = pool.submit(() -> publishPlugin("race-tool", "1.0.0", null, publisher, "public class WeatherTool { int other; }"));
+            answers.add(one.get());
+            answers.add(two.get());
+        }
+        assertEquals(List.of(201, 409), answers.stream().sorted().toList());
+
+        HttpResponse<byte[]> bundle = http.send(HttpRequest.newBuilder(URI.create(base + "/api/plugins/race-tool/download")).build(),
+                HttpResponse.BodyHandlers.ofByteArray());
+        assertEquals(200, bundle.statusCode());
+        assertEquals(bundle.headers().firstValue("X-Checksum-Sha256").orElseThrow(),
+                HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bundle.body())));
+        assertEquals(1, repo.findPluginDetail("race-tool", null).orElseThrow().versions().size());
+    }
+
     // ── Helpers ──────────────────────────────────────────────────────────────
 
     private void plugin(String id) throws Exception {
@@ -226,10 +272,14 @@ class VisibilityTest {
 
     /** The bundle as a multipart upload, with the visibility as a form field. */
     private int publishPlugin(String id, String version, String visibility, String token) throws Exception {
+        return publishPlugin(id, version, visibility, token, "public class WeatherTool {}");
+    }
+
+    private int publishPlugin(String id, String version, String visibility, String token, String source) throws Exception {
         ByteArrayOutputStream zip = new ByteArrayOutputStream();
         try (ZipOutputStream z = new ZipOutputStream(zip)) {
             String manifest = tools.mk8.service.BundleValidatorTest.validToolManifest("weather-tool", version, false).replace("weather-tool", id);
-            for (String[] f : new String[][]{{"plugin.json", manifest}, {"WeatherTool.java", "public class WeatherTool {}"}, {"README.md", "# Tool"}}) {
+            for (String[] f : new String[][]{{"plugin.json", manifest}, {"WeatherTool.java", source}, {"README.md", "# Tool"}}) {
                 z.putNextEntry(new ZipEntry(f[0]));
                 z.write(f[1].getBytes(StandardCharsets.UTF_8));
             }
