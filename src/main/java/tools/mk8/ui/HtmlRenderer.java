@@ -2,18 +2,23 @@ package tools.mk8.ui;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.commonmark.node.Code;
+import org.commonmark.node.Heading;
 import org.commonmark.node.Node;
+import org.commonmark.node.Text;
 import org.commonmark.parser.Parser;
 import tools.mk8.model.Models.*;
 import tools.mk8.service.SessionService;
 
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
 import java.util.concurrent.ConcurrentHashMap;
@@ -104,14 +109,55 @@ public class HtmlRenderer {
 
     private final ObjectMapper mapper;
     private final boolean enterpriseNavEnabled;
+    private static final String COMMANDS_MD_EN = loadClasspathResource("/docs/en/COMMANDS.md");
+    private static final String COMMANDS_MD_PT = loadClasspathResource("/docs/pt/COMMANDS.md");
+    private static final String USER_MANUAL_MD_EN = loadClasspathResource("/docs/en/USER_MANUAL.md");
+    private static final String USER_MANUAL_MD_PT = loadClasspathResource("/docs/pt/USER_MANUAL.md");
     private static final List<org.commonmark.Extension> MD_EXTENSIONS =
             List.of(org.commonmark.ext.gfm.tables.TablesExtension.create());
     private final Parser mdParser = Parser.builder().extensions(MD_EXTENSIONS).build();
     private final org.commonmark.renderer.html.HtmlRenderer mdHtml = org.commonmark.renderer.html.HtmlRenderer.builder()
             .extensions(MD_EXTENSIONS)
+            .attributeProviderFactory(ctx -> (node, tagName, attrs) -> {
+                if (node instanceof Heading) {
+                    String slug = headingSlug(node);
+                    if (!slug.isEmpty()) {
+                        attrs.put("id", slug);
+                    }
+                }
+            })
             .escapeHtml(true)
             .sanitizeUrls(true)
             .build();
+
+    private static String loadClasspathResource(String path) {
+        try (InputStream in = HtmlRenderer.class.getResourceAsStream(path)) {
+            if (in == null) return "";
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    private static String headingSlug(Node heading) {
+        StringBuilder sb = new StringBuilder();
+        collectHeadingText(heading, sb);
+        String lower = sb.toString().trim().toLowerCase(Locale.ROOT);
+        String cleaned = lower.replaceAll("[^\\p{L}\\p{N}\\s-]", "");
+        return cleaned.replace(' ', '-');
+    }
+
+    private static void collectHeadingText(Node node, StringBuilder out) {
+        for (Node child = node.getFirstChild(); child != null; child = child.getNext()) {
+            if (child instanceof Text text) {
+                out.append(text.getLiteral());
+            } else if (child instanceof Code code) {
+                out.append(code.getLiteral());
+            } else {
+                collectHeadingText(child, out);
+            }
+        }
+    }
 
     public HtmlRenderer(ObjectMapper mapper) {
         this(mapper, false);
@@ -129,17 +175,40 @@ public class HtmlRenderer {
     public String renderHome(PluginPage recent, Instant latestCatalogUpdate, SessionService.SessionUser user, Lang lang) {
         String body = """
                 <section class="hero">
-                  <img class="hero-mascot" src="/img/kiwi-hero.jpg" alt="Kiwi mascot" width="96" height="96">
-                  <div class="hero-pill">
-                    <span>%s</span>
+                  <div class="hero-header">
+                    <img class="hero-mascot" src="/img/kiwi-hero.jpg" alt="Kiwi mascot" width="84" height="84">
+                    <div class="hero-pill">
+                      <span>%s</span>
+                    </div>
+                    <h1>MK8 &amp; Kiwi</h1>
+                    <p class="lead">%s</p>
                   </div>
-                  <h1>MK8 MicroKernel &amp; Kiwi</h1>
-                  <img class="hero-arch-diagram" src="/img/hero-architecture-3d.png" alt="MK8 two-layer 3D microkernel architecture: KIWI, SYSTEM, TOOLS, and AGENTS running over MK8 and isolated PLUGIN processes" width="1280" height="640">
-                  <p class="lead">%s</p>
+
+                  <div class="hero-install" aria-label="%s">
+                    <div class="tab-list hero-tabs" role="tablist" aria-label="%s">
+                      <button id="home-tab-win" class="tab-btn" type="button" role="tab" aria-selected="true" aria-controls="home-panel-win" data-os="windows">Windows (PowerShell)</button>
+                      <button id="home-tab-unix" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="home-panel-unix" data-os="unix">macOS / Linux (Bash)</button>
+                    </div>
+                    <div id="home-panel-win" role="tabpanel" aria-labelledby="home-tab-win">
+                      <div class="cmd-row">
+                        <pre><code id="home-cmd-win">irm https://mk8.tools/install.ps1 | iex</code></pre>
+                        <button class="btn btn-primary" type="button" data-copy-target="home-cmd-win" data-status-target="home-copy-status" data-default-label="%s" data-copied-label="%s">%s</button>
+                      </div>
+                    </div>
+                    <div id="home-panel-unix" role="tabpanel" aria-labelledby="home-tab-unix" hidden>
+                      <div class="cmd-row">
+                        <pre><code id="home-cmd-unix">curl -fsSL https://mk8.tools/install.sh | bash</code></pre>
+                        <button class="btn btn-primary" type="button" data-copy-target="home-cmd-unix" data-status-target="home-copy-status" data-default-label="%s" data-copied-label="%s">%s</button>
+                      </div>
+                    </div>
+                    <span id="home-copy-status" class="visually-hidden" aria-live="polite"></span>
+                  </div>
+
                   <div class="actions-row">
                     <a id="hero-install-cta" class="btn btn-primary" href="/install"
                        data-win-label="%s" data-unix-label="%s">%s</a>
                     <a class="btn btn-ghost" href="/plugins">%s</a>
+                    <a class="btn btn-ghost" href="/recipes">%s</a>
                     <a class="btn btn-ghost" href="/docs">%s</a>
                   </div>
                   <p class="hero-meta">
@@ -149,63 +218,27 @@ public class HtmlRenderer {
                   <p class="hero-meta hero-updated">%s</p>
                 </section>
 
-                <section aria-labelledby="quickstart-heading" style="margin-block-end: 2rem;">
-                  <h2 id="quickstart-heading">%s</h2>
-                  <p class="lead" style="margin-block-end: 1rem;">%s</p>
-                  <div class="arch-stack">
-                    <div class="layer-card">
-                      <h3>%s</h3>
-                      <p>%s</p>
-                      <pre><code>git clone https://github.com/gazolla/MK8.git
-cd MK8</code></pre>
-                    </div>
-                    <div class="layer-card">
-                      <h3>%s</h3>
-                      <p>%s</p>
-                      <pre><code>jbang mk8 new kiwi kiwi
-jbang mk8 start kiwi</code></pre>
-                    </div>
-                    <div class="layer-card">
-                      <h3>%s</h3>
-                      <p>%s</p>
-                      <pre><code>jbang mk8 onboard kiwi
-jbang mk8 onboard kiwi --check</code></pre>
-                    </div>
-                  </div>
-                </section>
-
                 %s
                 """.formatted(
-                t(lang, "Structural Java 26+ microkernel &amp; application ecosystem", "Camada estrutural de microkernel Java 26+ e ecossistema de aplicações"),
+                t(lang, "Apache 2.0 · Java 26+ · Unix Domain Sockets", "Apache 2.0 · Java 26+ · Unix Domain Sockets"),
                 t(lang,
-                        "<strong>MK8</strong> is a structural, event-driven Java microkernel over Unix Domain Sockets. <strong>Kiwi</strong> is a multi-agent application built on top of MK8, connecting OS-level tools and system services to remote LLM providers.",
-                        "O <strong>MK8</strong> é uma camada estrutural de microkernel orientado a eventos em Java sobre Unix Domain Sockets. O <strong>Kiwi</strong> é uma aplicação multi-agente construída sobre o MK8, conectando ferramentas locais e serviços de sistema a provedores remotos de LLM."),
-                t(lang, "Install Kiwi (Windows)", "Instalar Kiwi (Windows)"),
-                t(lang, "Install Kiwi (macOS / Linux)", "Instalar Kiwi (macOS / Linux)"),
-                t(lang, "Install Kiwi", "Instalar Kiwi"),
+                        "<strong>MK8</strong> is an event-driven Java microkernel over Unix Domain Sockets. <strong>Kiwi</strong> is a multi-agent application built on MK8 that runs process-isolated tools and services on your machine.",
+                        "O <strong>MK8</strong> é um microkernel orientado a eventos em Java sobre Unix Domain Sockets. O <strong>Kiwi</strong> é uma aplicação multi-agente sobre o MK8 que executa ferramentas e serviços em processos isolados na sua máquina."),
+                t(lang, "Quick install", "Instalação rápida"),
+                t(lang, "Installer options", "Opções do instalador"),
+                t(lang, "Copy", "Copiar"), t(lang, "Copied!", "Copiado!"), t(lang, "Copy", "Copiar"),
+                t(lang, "Copy", "Copiar"), t(lang, "Copied!", "Copiado!"), t(lang, "Copy", "Copiar"),
+                t(lang, "Install guide (Windows)", "Guia de instalação (Windows)"),
+                t(lang, "Install guide (macOS / Linux)", "Guia de instalação (macOS / Linux)"),
+                t(lang, "Install guide", "Guia de instalação"),
                 t(lang, "Explore plugins →", "Explorar plugins →"),
+                t(lang, "Recipes", "Receitas"),
                 t(lang, "Architecture", "Arquitetura"),
-                t(lang, "Windows 10/11 (JDK 26+ &amp; JBang)", "Windows 10/11 (JDK 26+ &amp; JBang)"),
-                t(lang, "macOS / Linux (JDK 26+ &amp; JBang)", "macOS / Linux (JDK 26+ &amp; JBang)"),
-                t(lang, "Windows, macOS &amp; Linux (JDK 26+ &amp; JBang)", "Windows, macOS &amp; Linux (JDK 26+ &amp; JBang)"),
-                t(lang, "Install guide &amp; downloads", "Guia de instalação e downloads"),
+                t(lang, "Windows 10/11 · JDK 26+, git &amp; JBang", "Windows 10/11 · JDK 26+, git e JBang"),
+                t(lang, "macOS / Linux · JDK 26+, git &amp; JBang", "macOS / Linux · JDK 26+, git e JBang"),
+                t(lang, "Windows, macOS &amp; Linux · JDK 26+, git &amp; JBang", "Windows, macOS e Linux · JDK 26+, git e JBang"),
+                t(lang, "Manual install &amp; checksums", "Instalação manual e checksums"),
                 formatHomeUpdatedMeta(SITE_UPDATED_AT, latestCatalogUpdate, lang),
-                t(lang, "Step-by-Step Installation", "Instalação Passo a Passo"),
-                t(lang,
-                        "Requires JDK 26+ and JBang. Clone MK8, assemble Kiwi from its recipe, and configure dependencies via onboarding.",
-                        "Requer JDK 26+ e JBang. Clone o MK8, monte o Kiwi a partir da receita e configure as dependências pelo onboarding."),
-                t(lang, "1. Install MK8", "1. Instalar o MK8"),
-                t(lang,
-                        "Clone the MK8 microkernel repository (or use the <a href=\"/install\">one-line installer</a>, which installs JDK 26+, JBang, MK8, and the <code>kiwi</code> launcher).",
-                        "Clone o repositório do microkernel MK8 (ou use o <a href=\"/install\">instalador em uma linha</a>, que instala JDK 26+, JBang, MK8 e o comando <code>kiwi</code>)."),
-                t(lang, "2. Build &amp; Run Kiwi", "2. Instalar e Rodar o Kiwi"),
-                t(lang,
-                        "Assemble <code>projects/kiwi</code> from the <code>kiwi</code> recipe on <code>mk8.tools</code> (downloads and SHA-256 verifies all plugins) and start the runtime.",
-                        "Monte <code>projects/kiwi</code> a partir da receita <code>kiwi</code> em <code>mk8.tools</code> (baixa e valida o SHA-256 de todos os plugins) e inicie o runtime."),
-                t(lang, "3. Configure Dependencies &amp; Onboarding", "3. Configurar Dependências &amp; Onboarding"),
-                t(lang,
-                        "Set your LLM API key (e.g. <code>OPENROUTER_API_KEY</code>), plugin environment variables, Telegram bot token, encrypted Vault secrets in <code>~/.kiwi/</code>, and browser automation.",
-                        "Configure sua chave de LLM (ex: <code>OPENROUTER_API_KEY</code>), variáveis dos plugins, token do Telegram, segredos criptografados do Vault em <code>~/.kiwi/</code> e automação de navegador."),
                 homeOverviewSections(lang)
         );
 
@@ -215,74 +248,367 @@ jbang mk8 onboard kiwi --check</code></pre>
     private static String homeOverviewSections(Lang lang) {
         if (lang == Lang.PT) {
             return """
-                    <section aria-labelledby="recipes-overview-heading" style="margin-block-end: 2rem;">
-                      <h2 id="recipes-overview-heading">Receitas &amp; Customização On the Fly</h2>
-                      <div class="card">
-                        <p>
-                          Uma <a href="/recipes">receita</a> é uma customização pronta e versionada de plugins do Kiwi e do MK8 — ela define quais
-                          agentes, ferramentas e serviços compõem uma aplicação. Você pode começar com a receita padrão (<code>kiwi</code>),
-                          escolher variações mais enxutas ou especializadas, ou montar e compartilhar a sua em um único comando.
+                    <section class="home-section" aria-labelledby="deps-heading">
+                      <div class="section-head">
+                        <span class="section-kicker">01 · Dependências</span>
+                        <h2 id="deps-heading">O que o Kiwi usa para rodar</h2>
+                        <p class="lead">
+                          O runtime roda localmente na sua máquina. Na receita padrão (<code>kiwi</code>), estas são as integrações externas:
                         </p>
-                        <p style="margin-block-end: 0;">
-                          As receitas são apenas o ponto de partida: durante o uso, o Kiwi continua personalizável <strong>on the fly</strong>.
-                          Pela própria conversa ele busca e instala plugins do catálogo, conecta servidores MCP externos ou cria novas ferramentas
-                          e evolui plugins instalados — sempre com compilação, testes isolados e aprovação explícita do dono.
-                        </p>
+                      </div>
+                      <div class="deps-grid">
+                        <div class="card dep-card">
+                          <div class="dep-head">
+                            <h3>OpenRouter</h3>
+                            <span class="badge badge-accent">Obrigatória</span>
+                          </div>
+                          <p class="dep-var"><code>OPENROUTER_API_KEY</code></p>
+                          <p>Acesso aos modelos de LLM usados pelos agentes na receita padrão. Outros provedores compatíveis com OpenAI ou Ollama local podem ser configurados por plugin.</p>
+                          <a class="dep-link" href="https://openrouter.ai/keys" target="_blank" rel="noopener noreferrer">Obter chave no OpenRouter ↗</a>
+                        </div>
+                        <div class="card dep-card">
+                          <div class="dep-head">
+                            <h3>Brave Search</h3>
+                            <span class="badge">Opcional</span>
+                          </div>
+                          <p class="dep-var"><code>BRAVE_API_KEY</code></p>
+                          <p>Usada pelo plugin <code>tool-search</code> para pesquisas na web. Sem ela, ferramentas locais, arquivos, código e workflows continuam funcionando.</p>
+                          <a class="dep-link" href="https://brave.com/search/api/" target="_blank" rel="noopener noreferrer">API do Brave Search ↗</a>
+                        </div>
+                        <div class="card dep-card">
+                          <div class="dep-head">
+                            <h3>Telegram</h3>
+                            <span class="badge">Opcional</span>
+                          </div>
+                          <p class="dep-var"><code>TELEGRAM_BOT_TOKEN</code></p>
+                          <p>Canal para conversar com o Kiwi fora do terminal, com pareamento por código (<code>/pair</code>). Configurado durante o <code>mk8 onboard</code>.</p>
+                          <a class="dep-link" href="https://t.me/BotFather" target="_blank" rel="noopener noreferrer">Criar bot no BotFather ↗</a>
+                        </div>
+                      </div>
+                      <p class="hint" style="margin-block: 0.9rem 0 0;">
+                        Requisitos locais: JDK 26+, <code>git</code> e JBang (o instalador confere e instala o que puder). Automação de navegador e PDFs usam Edge/Chrome ou Chromium no onboarding.
+                      </p>
+                    </section>
+
+                    <section class="home-section" aria-labelledby="control-heading">
+                      <div class="card control-panel">
+                        <div class="section-head" style="margin-block-end: 1.25rem;">
+                          <span class="section-kicker">02 · Comandos</span>
+                          <h2 id="control-heading">Todo controle em suas mãos</h2>
+                          <p class="lead">
+                            Operação da plataforma pela linha de comando, testes sem tela e comandos dentro da conversa no console ou no Telegram.
+                          </p>
+                        </div>
+                        <div class="cmd-groups">
+                          <div class="cmd-group">
+                            <h3>Plataforma (<code>mk8</code>)</h3>
+                            <pre><code>mk8 new kiwi kiwi
+mk8 onboard kiwi --check
+mk8 start kiwi
+mk8 health kiwi
+mk8 report kiwi
+mk8 inspect kiwi
+mk8 stop</code></pre>
+                          </div>
+                          <div class="cmd-group">
+                            <h3>Sem tela (<code>mk8 dev</code>)</h3>
+                            <pre><code>mk8 dev kiwi --wait-ready
+mk8 dev kiwi --assert-capability chat.respond
+mk8 dev kiwi --invoke tool.datetime.now
+mk8 dev kiwi --prompt "capital do Peru?"</code></pre>
+                          </div>
+                          <div class="cmd-group">
+                            <h3>Na conversa</h3>
+                            <pre><code>/status   /agents   /tools
+/invoke tool.weather.get {"city":"Recife"}
+/budget   /dashboard open
+/pair &lt;código&gt;   /reset</code></pre>
+                          </div>
+                        </div>
+                        <div class="control-cta">
+                          <a class="btn btn-primary" href="/commands">Manual completo de comandos →</a>
+                          <a class="btn" href="/manual">Manual de uso</a>
+                          <span class="hint">Todos os comandos de <code>mk8</code>, <code>mk8 dev</code>, console, Telegram, demos e testes.</span>
+                        </div>
                       </div>
                     </section>
 
-                    <section aria-labelledby="limitations-heading" style="margin-block-end: 1.5rem;">
-                      <h2 id="limitations-heading">Requisitos, Limitações Atuais &amp; Evolução Constante</h2>
-                      <div class="card">
-                        <p>
-                          Tanto o <strong>MK8</strong> quanto o <strong>Kiwi</strong> estão em evolução ativa e contínua — receitas padrão,
-                          plugins e interfaces recebem ajustes e melhorias frequentes. Antes de instalar, considere os requisitos atuais:
+                    <section class="home-section" aria-labelledby="quickstart-heading">
+                      <div class="section-head">
+                        <span class="section-kicker">03 · Fluxo manual</span>
+                        <h2 id="quickstart-heading">Passo a passo sem o instalador</h2>
+                        <p class="lead">
+                          Com JDK 26+, <code>git</code> e JBang já instalados, você também pode clonar o repositório e montar o Kiwi manualmente.
                         </p>
-                        <ul style="margin-block-end: 0;">
-                          <li><strong>Chave de LLM obrigatória:</strong> A receita padrão do Kiwi usa OpenRouter (<code>OPENROUTER_API_KEY</code>) e exige chave válida com créditos. Outros provedores compatíveis ou Ollama local podem ser configurados por plugin.</li>
-                          <li><strong>Busca na web via Brave Search:</strong> A pesquisa web integrada (<code>tool-search</code>) depende da <code>BRAVE_API_KEY</code>. Sem ela, ferramentas locais, código, arquivos e workflows continuam funcionando normalmente.</li>
-                          <li><strong>Integrações opcionais pedem setup externo:</strong> Automação de navegador, PDFs e gráficos requerem Edge/Chrome ou Chromium no onboarding; canais como Telegram, Discord (em beta) e Gmail dependem de tokens de bot ou credenciais próprias.</li>
-                          <li><strong>Arquitetura multiprocesso e primeiro boot:</strong> Cada plugin roda em processo Java 26+ / JBang separado sobre Unix Domain Sockets. A primeira execução compila e baixa dependências Maven, e vários plugins simultâneos consomem mais RAM que um executável único.</li>
-                          <li><strong>Execução local com modelos remotos:</strong> Runtime, arquivos e rotinas rodam localmente na sua máquina, mas o raciocínio na configuração padrão exige internet e acesso aos provedores de LLM.</li>
-                        </ul>
+                      </div>
+                      <div class="arch-stack">
+                        <div class="layer-card">
+                          <h3>1. Clonar o MK8</h3>
+                          <p>Baixe o núcleo do microkernel.</p>
+                          <pre><code>git clone https://github.com/gazolla/MK8.git
+cd MK8</code></pre>
+                        </div>
+                        <div class="layer-card">
+                          <h3>2. Montar e iniciar o Kiwi</h3>
+                          <p>Baixa e valida o SHA-256 dos plugins da receita <code>kiwi</code> antes de criar <code>projects/kiwi</code>.</p>
+                          <pre><code>jbang mk8 new kiwi kiwi
+jbang mk8 start kiwi</code></pre>
+                        </div>
+                        <div class="layer-card">
+                          <h3>3. Configurar dependências</h3>
+                          <p>Define chaves, variáveis de plugins, Telegram, Vault em <code>~/.kiwi/</code> e navegador.</p>
+                          <pre><code>jbang mk8 onboard kiwi
+jbang mk8 onboard kiwi --check</code></pre>
+                        </div>
+                      </div>
+                    </section>
+
+                    <section class="home-section" aria-labelledby="recipes-limits-heading">
+                      <h2 id="recipes-limits-heading" class="visually-hidden">Receitas e limitações atuais</h2>
+                      <div class="two-col">
+                        <div class="card">
+                          <span class="section-kicker">04 · Receitas &amp; Plugins</span>
+                          <h3>Receitas e customização em uso</h3>
+                          <p>
+                            Uma <a href="/recipes">receita</a> define uma lista versionada de plugins do MK8 e do Kiwi. Você pode usar a receita padrão (<code>kiwi</code>), escolher outra do catálogo ou montar a sua.
+                          </p>
+                          <p style="margin-block-end: 0;">
+                            Durante o uso, o Kiwi pode buscar e instalar plugins do registro, conectar servidores MCP ou gerar novas ferramentas — sempre com compilação, testes isolados e aprovação explícita do dono.
+                          </p>
+                        </div>
+                        <div class="card">
+                          <span class="section-kicker">05 · Limitações atuais</span>
+                          <h3>O que considerar antes de instalar</h3>
+                          <ul class="compact-list">
+                            <li><strong>Um processo por plugin:</strong> cada plugin roda em um processo Java 26+ / JBang separado sobre Unix Domain Sockets. O primeiro boot baixa e compila dependências Maven e usa mais RAM que um binário único.</li>
+                            <li><strong>Execução local, modelos remotos:</strong> arquivos, Vault e rotinas ficam na sua máquina; na configuração padrão o raciocínio exige internet para acessar os provedores de LLM.</li>
+                            <li><strong>Em evolução contínua:</strong> receitas padrão, plugins e interfaces internas ainda recebem mudanças frequentes.</li>
+                          </ul>
+                        </div>
                       </div>
                     </section>
                     """;
         }
         return """
-                <section aria-labelledby="recipes-overview-heading" style="margin-block-end: 2rem;">
-                  <h2 id="recipes-overview-heading">Recipes &amp; On-the-Fly Customization</h2>
-                  <div class="card">
-                    <p>
-                      A <a href="/recipes">recipe</a> is a ready-made, versioned customization of Kiwi &amp; MK8 plugins—defining which
-                      agents, tools, and system services make up an application. You can start with the curated <code>kiwi</code> recipe,
-                      pick a leaner or specialized preset, or create and share your own in one command.
+                <section class="home-section" aria-labelledby="deps-heading">
+                  <div class="section-head">
+                    <span class="section-kicker">01 · Dependencies</span>
+                    <h2 id="deps-heading">What Kiwi needs to run</h2>
+                    <p class="lead">
+                      The runtime executes locally on your machine. The default <code>kiwi</code> recipe uses these external integrations:
                     </p>
-                    <p style="margin-block-end: 0;">
-                      Recipes are only the starting point: during use, Kiwi stays adaptable <strong>on the fly</strong>. Through
-                      conversation it can search and install plugins from the catalog, connect external MCP servers, or generate new tools
-                      and evolve existing ones—always backed by isolated builds, smoke/regression gates, and explicit owner approval.
-                    </p>
+                  </div>
+                  <div class="deps-grid">
+                    <div class="card dep-card">
+                      <div class="dep-head">
+                        <h3>OpenRouter</h3>
+                        <span class="badge badge-accent">Required</span>
+                      </div>
+                      <p class="dep-var"><code>OPENROUTER_API_KEY</code></p>
+                      <p>Provides access to the LLM models used by agents in the default recipe. Other OpenAI-compatible providers or local Ollama can be configured per plugin.</p>
+                      <a class="dep-link" href="https://openrouter.ai/keys" target="_blank" rel="noopener noreferrer">Get an OpenRouter key ↗</a>
+                    </div>
+                    <div class="card dep-card">
+                      <div class="dep-head">
+                        <h3>Brave Search</h3>
+                        <span class="badge">Optional</span>
+                      </div>
+                      <p class="dep-var"><code>BRAVE_API_KEY</code></p>
+                      <p>Used by <code>tool-search</code> for web queries. Without it, local tools, files, code execution, and workflows continue to operate normally.</p>
+                      <a class="dep-link" href="https://brave.com/search/api/" target="_blank" rel="noopener noreferrer">Brave Search API ↗</a>
+                    </div>
+                    <div class="card dep-card">
+                      <div class="dep-head">
+                        <h3>Telegram</h3>
+                        <span class="badge">Optional</span>
+                      </div>
+                      <p class="dep-var"><code>TELEGRAM_BOT_TOKEN</code></p>
+                      <p>Channel to talk to Kiwi outside the terminal, linked via pairing code (<code>/pair</code>). Configured during <code>mk8 onboard</code>.</p>
+                      <a class="dep-link" href="https://t.me/BotFather" target="_blank" rel="noopener noreferrer">Create a bot with BotFather ↗</a>
+                    </div>
+                  </div>
+                  <p class="hint" style="margin-block: 0.9rem 0 0;">
+                    Local prerequisites: JDK 26+, <code>git</code>, and JBang (the installer checks and installs what it can). Browser automation and PDFs use Edge/Chrome or Chromium during onboarding.
+                  </p>
+                </section>
+
+                <section class="home-section" aria-labelledby="control-heading">
+                  <div class="card control-panel">
+                    <div class="section-head" style="margin-block-end: 1.25rem;">
+                      <span class="section-kicker">02 · Commands</span>
+                      <h2 id="control-heading">All control in your hands</h2>
+                      <p class="lead">
+                        CLI commands to operate the platform, headless testing, and slash commands inside the console or Telegram.
+                      </p>
+                    </div>
+                    <div class="cmd-groups">
+                      <div class="cmd-group">
+                        <h3>Platform (<code>mk8</code>)</h3>
+                        <pre><code>mk8 new kiwi kiwi
+mk8 onboard kiwi --check
+mk8 start kiwi
+mk8 health kiwi
+mk8 report kiwi
+mk8 inspect kiwi
+mk8 stop</code></pre>
+                      </div>
+                      <div class="cmd-group">
+                        <h3>Headless (<code>mk8 dev</code>)</h3>
+                        <pre><code>mk8 dev kiwi --wait-ready
+mk8 dev kiwi --assert-capability chat.respond
+mk8 dev kiwi --invoke tool.datetime.now
+mk8 dev kiwi --prompt "capital of Peru?"</code></pre>
+                      </div>
+                      <div class="cmd-group">
+                        <h3>In conversation</h3>
+                        <pre><code>/status   /agents   /tools
+/invoke tool.weather.get {"city":"Recife"}
+/budget   /dashboard open
+/pair &lt;code&gt;   /reset</code></pre>
+                      </div>
+                    </div>
+                    <div class="control-cta">
+                      <a class="btn btn-primary" href="/commands">Full Command Manual →</a>
+                      <a class="btn" href="/manual">User Manual</a>
+                      <span class="hint">Every <code>mk8</code>, <code>mk8 dev</code>, console, Telegram, demo, and test command.</span>
+                    </div>
                   </div>
                 </section>
 
-                <section aria-labelledby="limitations-heading" style="margin-block-end: 1.5rem;">
-                  <h2 id="limitations-heading">Requirements, Current Limitations &amp; Active Evolution</h2>
-                  <div class="card">
-                    <p>
-                      Both <strong>MK8</strong> and <strong>Kiwi</strong> are under active, continuous development—default recipes,
-                      plugins, and internal interfaces evolve frequently. Keep the current requirements and limits in mind before installing:
+                <section class="home-section" aria-labelledby="quickstart-heading">
+                  <div class="section-head">
+                    <span class="section-kicker">03 · Manual flow</span>
+                    <h2 id="quickstart-heading">Step-by-step without the installer</h2>
+                    <p class="lead">
+                      With JDK 26+, <code>git</code>, and JBang already installed, you can clone the repository and assemble Kiwi manually.
                     </p>
-                    <ul style="margin-block-end: 0;">
-                      <li><strong>LLM API key required:</strong> Kiwi's default recipe uses OpenRouter (<code>OPENROUTER_API_KEY</code>) and requires an active key with credits. Other OpenAI-compatible providers or local Ollama can be configured per plugin.</li>
-                      <li><strong>Web search requires Brave Search:</strong> Built-in web search (<code>tool-search</code>) needs a <code>BRAVE_API_KEY</code>. Without it, local tools, code, files, and workflows still operate normally.</li>
-                      <li><strong>Optional integrations require external setup:</strong> Browser automation, PDFs, and charts require Edge/Chrome or Chromium during onboarding; channels such as Telegram, Discord (beta), and Gmail require your own bot tokens or OAuth credentials.</li>
-                      <li><strong>Multi-process runtime &amp; cold starts:</strong> Each plugin runs in its own Java 26+ / JBang OS process over Unix Domain Sockets. The first launch downloads and compiles Maven dependencies, and running many plugins uses more RAM than a single monolithic binary.</li>
-                      <li><strong>Local execution with remote models:</strong> Plugins, workspace state, and scheduled tasks run locally on your machine, while default reasoning requires internet access to remote LLM providers.</li>
-                    </ul>
+                  </div>
+                  <div class="arch-stack">
+                    <div class="layer-card">
+                      <h3>1. Clone MK8</h3>
+                      <p>Get the microkernel repository.</p>
+                      <pre><code>git clone https://github.com/gazolla/MK8.git
+cd MK8</code></pre>
+                    </div>
+                    <div class="layer-card">
+                      <h3>2. Assemble &amp; start Kiwi</h3>
+                      <p>Downloads and SHA-256 verifies plugins from the <code>kiwi</code> recipe before creating <code>projects/kiwi</code>.</p>
+                      <pre><code>jbang mk8 new kiwi kiwi
+jbang mk8 start kiwi</code></pre>
+                    </div>
+                    <div class="layer-card">
+                      <h3>3. Configure dependencies</h3>
+                      <p>Sets API keys, plugin variables, Telegram, encrypted Vault in <code>~/.kiwi/</code>, and browser setup.</p>
+                      <pre><code>jbang mk8 onboard kiwi
+jbang mk8 onboard kiwi --check</code></pre>
+                    </div>
+                  </div>
+                </section>
+
+                <section class="home-section" aria-labelledby="recipes-limits-heading">
+                  <h2 id="recipes-limits-heading" class="visually-hidden">Recipes and current limitations</h2>
+                  <div class="two-col">
+                    <div class="card">
+                      <span class="section-kicker">04 · Recipes &amp; Plugins</span>
+                      <h3>Recipes and runtime customization</h3>
+                      <p>
+                        A <a href="/recipes">recipe</a> defines a versioned set of MK8 and Kiwi plugins. You can start from the default <code>kiwi</code> recipe, pick another from the catalog, or assemble your own.
+                      </p>
+                      <p style="margin-block-end: 0;">
+                        During use, Kiwi can search and install plugins from the registry, connect MCP servers, or generate new tools—backed by isolated builds, tests, and explicit owner approval.
+                      </p>
+                    </div>
+                    <div class="card">
+                      <span class="section-kicker">05 · Current limitations</span>
+                      <h3>What to keep in mind before installing</h3>
+                      <ul class="compact-list">
+                        <li><strong>One process per plugin:</strong> each plugin runs in its own Java 26+ / JBang OS process over Unix Domain Sockets. The first launch downloads and compiles Maven dependencies and uses more RAM than a single binary.</li>
+                        <li><strong>Local execution, remote models:</strong> files, Vault, and scheduled tasks stay on your machine; default reasoning requires internet access to remote LLM providers.</li>
+                        <li><strong>Active development:</strong> default recipes, plugins, and internal interfaces still change frequently.</li>
+                      </ul>
+                    </div>
                   </div>
                 </section>
                 """;
+    }
+
+    public String renderCommands(SessionService.SessionUser user, Lang lang) {
+        return renderDocPage(
+                user, lang, "/commands",
+                t(lang, "Commands — mk8.tools", "Comandos — mk8.tools"),
+                t(lang, "All control in your hands", "Todo controle em suas mãos"),
+                t(lang,
+                        "Reference for every command in the MK8 ecosystem: CLI, headless dev mode, console, Telegram, demos, plugins, and tests.",
+                        "Referência de todos os comandos do ecossistema MK8: CLI, modo dev sem tela, console, Telegram, demos, plugins e testes."),
+                lang == Lang.PT ? COMMANDS_MD_PT : COMMANDS_MD_EN,
+                "COMMANDS.md"
+        );
+    }
+
+    public String renderManual(SessionService.SessionUser user, Lang lang) {
+        return renderDocPage(
+                user, lang, "/manual",
+                t(lang, "User Manual — mk8.tools", "Manual de Uso — mk8.tools"),
+                t(lang, "MK8 &amp; Kiwi User Manual", "Manual de Uso do MK8 &amp; Kiwi"),
+                t(lang,
+                        "Day-to-day operation of MK8 and Kiwi: installation, workspace, Vault secrets, approvals, budget, MCP servers, LLM providers, and troubleshooting.",
+                        "Uso diário do MK8 e do Kiwi: instalação, workspace, segredos no Vault, aprovações, orçamento, servidores MCP, provedores de LLM e solução de problemas."),
+                lang == Lang.PT ? USER_MANUAL_MD_PT : USER_MANUAL_MD_EN,
+                "USER_MANUAL.md"
+        );
+    }
+
+    private String renderDocPage(
+            SessionService.SessionUser user,
+            Lang lang,
+            String activePath,
+            String pageTitle,
+            String heading,
+            String subtitle,
+            String rawMarkdown,
+            String githubFile
+    ) {
+        String ghDir = lang == Lang.PT ? "pt" : "en";
+        String ghDocsBase = "https://github.com/gazolla/MK8/blob/main/docs/" + ghDir + "/";
+        String normalized = rawMarkdown
+                .replace("](../pt/COMMANDS.md)", "](/lang/pt)")
+                .replace("](../en/COMMANDS.md)", "](/lang/en)")
+                .replace("](../pt/USER_MANUAL.md)", "](/lang/pt)")
+                .replace("](../en/USER_MANUAL.md)", "](/lang/en)")
+                .replace("](COMMANDS.md", "](/commands")
+                .replace("](USER_MANUAL.md", "](/manual")
+                .replace("](PLUGIN_MANUAL.md", "](" + ghDocsBase + "PLUGIN_MANUAL.md")
+                .replace("](PROMPTS.md", "](" + ghDocsBase + "PROMPTS.md")
+                .replace("](CAPABILITY_MAP.md", "](" + ghDocsBase + "CAPABILITY_MAP.md")
+                .replace("](CREATE_INTERCEPTOR.md", "](" + ghDocsBase + "CREATE_INTERCEPTOR.md")
+                .replace("](../../launcher/README.md)", "](https://github.com/gazolla/MK8/blob/main/launcher/README.md)");
+
+        String body = """
+                <article>
+                  <div class="page-banner" style="justify-content: space-between;">
+                    <div style="display:flex; align-items:center; gap:1rem; flex: 1 1 22rem; min-width: 0;">
+                      <img class="page-mascot" src="/img/kiwi-docs.jpg" alt="Kiwi mascot reading manual" width="80" height="80" loading="lazy">
+                      <div style="flex: 1 1 16rem; min-width: 0;">
+                        <h1>%s</h1>
+                        <p class="lead" style="margin:0;">%s</p>
+                      </div>
+                    </div>
+                    <div class="actions-row" style="margin:0;">
+                      <a class="btn" href="%s" target="_blank" rel="noopener noreferrer">%s</a>
+                    </div>
+                  </div>
+                  <div class="card markdown-body commands-doc">
+                    %s
+                  </div>
+                </article>
+                """.formatted(
+                heading,
+                subtitle,
+                ghDocsBase + githubFile,
+                t(lang, "View on GitHub ↗", "Ver no GitHub ↗"),
+                renderMarkdown(normalized)
+        );
+        return layout(pageTitle, activePath, user, lang, body);
     }
 
     public String renderInstall(SessionService.SessionUser user, Lang lang) {
@@ -1151,7 +1477,7 @@ Output: %s</code></pre>
                   <footer class="site-footer">
                     <div class="container footer-inner">
                       <span>%s</span>
-                      <span><a href="/docs">%s</a> · <a href="/terms">%s</a> · <a href="/privacy">%s</a> · <a href="/security">%s</a> · <a href="/api/health">API Health</a></span>
+                      <span><a href="/manual">%s</a> · <a href="/commands">%s</a> · <a href="/docs">%s</a> · <a href="/terms">%s</a> · <a href="/privacy">%s</a> · <a href="/security">%s</a> · <a href="/api/health">API Health</a></span>
                     </div>
                   </footer>
 
@@ -1177,6 +1503,8 @@ Output: %s</code></pre>
                 mainContent,
                 t(lang, "mk8.tools — Official Plugin Registry for MK8 &amp; Kiwi", "mk8.tools — Plugin Registry oficial do ecossistema MK8 &amp; Kiwi")
                         + " &middot; " + t(lang, "Updated ", "Atualizado em ") + timeTag(SITE_UPDATED_AT, lang, true),
+                t(lang, "Manual", "Manual"),
+                t(lang, "Commands", "Comandos"),
                 t(lang, "Architecture", "Arquitetura"),
                 t(lang, "Terms", "Termos"),
                 t(lang, "Privacy", "Privacidade"),

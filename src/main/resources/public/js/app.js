@@ -147,6 +147,17 @@ if (!Object.hasOwn(HTMLElement.prototype, "popover")) {
   const tabs = Array.from(document.querySelectorAll('[role="tab"][data-os]'));
   if (tabs.length === 0) return;
 
+  const heroCta = document.getElementById("hero-install-cta");
+  const osHint = document.getElementById("hero-os-hint");
+
+  function syncHeroOs(os) {
+    if (!heroCta || !osHint) return;
+    if (os !== "windows" && os !== "unix") return;
+    const isWin = os === "windows";
+    heroCta.textContent = isWin ? heroCta.dataset.winLabel : heroCta.dataset.unixLabel;
+    osHint.textContent = isWin ? osHint.dataset.winHint : osHint.dataset.unixHint;
+  }
+
   function activate(os) {
     tabs.forEach((tab) => {
       const active = tab.dataset.os === os;
@@ -155,6 +166,7 @@ if (!Object.hasOwn(HTMLElement.prototype, "popover")) {
       const panel = panelId ? document.getElementById(panelId) : null;
       if (panel) panel.hidden = !active;
     });
+    syncHeroOs(os);
   }
 
   tabs.forEach((tab) => {
@@ -164,14 +176,6 @@ if (!Object.hasOwn(HTMLElement.prototype, "popover")) {
   const ua = navigator.userAgent.toLowerCase();
   const detected = ua.includes("win") ? "windows" : "unix";
   activate(detected);
-
-  const heroCta = document.getElementById("hero-install-cta");
-  const osHint = document.getElementById("hero-os-hint");
-  if (heroCta && osHint) {
-    const isWin = detected === "windows";
-    heroCta.textContent = isWin ? heroCta.dataset.winLabel : heroCta.dataset.unixLabel;
-    osHint.textContent = isWin ? osHint.dataset.winHint : osHint.dataset.unixHint;
-  }
 })();
 
 // Convert UTC <time data-local-time> timestamps into the visitor's local timezone
@@ -198,6 +202,31 @@ if (!Object.hasOwn(HTMLElement.prototype, "popover")) {
   });
 })();
 
+// Add copy buttons to every <pre> inside .markdown-body (recipe manuals, /commands, READMEs)
+function addMarkdownCopyButtons(root) {
+  const isPt = (document.documentElement.lang || "").toLowerCase().startsWith("pt");
+  const labelCopy = isPt ? "Copiar" : "Copy";
+  const labelCopied = isPt ? "Copiado!" : "Copied!";
+  const labelFallback = isPt ? "Selecione e copie" : "Select and copy";
+
+  root.querySelectorAll("pre").forEach((pre) => {
+    if (pre.querySelector(".copy-code")) return;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "copy-code";
+    btn.textContent = labelCopy;
+    btn.addEventListener("click", async () => {
+      const text = pre.querySelector("code")?.textContent ?? pre.textContent ?? "";
+      try { await navigator.clipboard.writeText(text); btn.textContent = labelCopied; }
+      catch (_) { btn.textContent = labelFallback; }
+      setTimeout(() => { btn.textContent = labelCopy; }, 2000);
+    });
+    pre.appendChild(btn);
+  });
+}
+
+document.querySelectorAll(".markdown-body").forEach(addMarkdownCopyButtons);
+
 // Recipe manual: "Read the manual" opens it in a reading window (a native <dialog>). Without
 // JavaScript the button is a link to the same manual, in the page (#manual).
 (function initRecipeManual() {
@@ -206,32 +235,15 @@ if (!Object.hasOwn(HTMLElement.prototype, "popover")) {
   if (!dialog || !source || typeof dialog.showModal !== "function") return;
   const body = dialog.querySelector(".manual-dialog-body");
 
-  function addCopyButtons(root) {
-    root.querySelectorAll("pre").forEach((pre) => {
-      if (pre.querySelector(".copy-code")) return;
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "copy-code";
-      btn.textContent = "Copy";
-      btn.addEventListener("click", async () => {
-        const text = pre.querySelector("code")?.textContent ?? pre.textContent ?? "";
-        try { await navigator.clipboard.writeText(text); btn.textContent = "Copied!"; }
-        catch (_) { btn.textContent = "Select and copy"; }
-        setTimeout(() => { btn.textContent = "Copy"; }, 2000);
-      });
-      pre.appendChild(btn);
-    });
-  }
-
   function open() {
     if (!body.hasChildNodes()) {
       body.innerHTML = source.innerHTML;
-      addCopyButtons(body);
+      addMarkdownCopyButtons(body);
     }
     if (!dialog.open) dialog.showModal();
   }
 
-  addCopyButtons(source);
+  addMarkdownCopyButtons(source);
   document.querySelectorAll("[data-manual-open]").forEach((a) =>
     a.addEventListener("click", (e) => { e.preventDefault(); open(); history.replaceState(null, "", "#manual"); }));
   dialog.querySelector("[data-manual-close]")?.addEventListener("click", () => dialog.close());

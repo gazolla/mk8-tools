@@ -74,6 +74,8 @@ public class WebRoutes {
     public void register(Javalin app) {
         app.get("/", this::home);
         app.get("/install", this::installPage);
+        app.get("/manual", this::manualPage);
+        app.get("/commands", this::commandsPage);
         app.get("/docs", this::docs);
         app.get("/create", this::createPage);
         app.get("/about", this::aboutPage);
@@ -132,16 +134,22 @@ public class WebRoutes {
 
     private void switchLang(Context ctx) {
         String code = "pt".equalsIgnoreCase(ctx.pathParam("code")) ? "pt" : "en";
-        Cookie cookie = new Cookie(LANG_COOKIE, code, "/", 365 * 24 * 3600, config.isHttps(), 0, true);
-        cookie.setSameSite(SameSite.LAX);
-        ctx.cookie(cookie);
+        setLangCookie(ctx, code);
         ctx.redirect(safeRedirectPath(ctx.header("Referer")));
     }
 
-    private static Lang resolveLang(Context ctx) {
+    private void setLangCookie(Context ctx, String code) {
+        Cookie cookie = new Cookie(LANG_COOKIE, code, "/", 365 * 24 * 3600, config.isHttps(), 0, true);
+        cookie.setSameSite(SameSite.LAX);
+        ctx.cookie(cookie);
+    }
+
+    private Lang resolveLang(Context ctx) {
         String q = ctx.queryParam("lang");
         if (q != null && !q.isBlank()) {
-            return Lang.parse(q);
+            Lang parsed = Lang.parse(q);
+            setLangCookie(ctx, parsed == Lang.PT ? "pt" : "en");
+            return parsed;
         }
         return Lang.parse(ctx.cookie(LANG_COOKIE));
     }
@@ -156,7 +164,14 @@ public class WebRoutes {
             if (path == null || !path.startsWith("/") || path.startsWith("//")) {
                 return "/";
             }
-            return uri.getRawQuery() != null ? path + "?" + uri.getRawQuery() : path;
+            String rawQuery = uri.getRawQuery();
+            if (rawQuery == null || rawQuery.isBlank()) {
+                return path;
+            }
+            String filtered = java.util.Arrays.stream(rawQuery.split("&"))
+                    .filter(p -> !p.isBlank() && !p.equals("lang") && !p.startsWith("lang="))
+                    .collect(java.util.stream.Collectors.joining("&"));
+            return filtered.isEmpty() ? path : path + "?" + filtered;
         } catch (IllegalArgumentException e) {
             return "/";
         }
@@ -196,6 +211,16 @@ public class WebRoutes {
     private void installPage(Context ctx) {
         SessionService.SessionUser user = authRoutes.currentUser(ctx).orElse(null);
         sendHtml(ctx, user, renderer.renderInstall(user, resolveLang(ctx)));
+    }
+
+    private void manualPage(Context ctx) {
+        SessionService.SessionUser user = authRoutes.currentUser(ctx).orElse(null);
+        sendHtml(ctx, user, renderer.renderManual(user, resolveLang(ctx)));
+    }
+
+    private void commandsPage(Context ctx) {
+        SessionService.SessionUser user = authRoutes.currentUser(ctx).orElse(null);
+        sendHtml(ctx, user, renderer.renderCommands(user, resolveLang(ctx)));
     }
 
     private void docs(Context ctx) {
