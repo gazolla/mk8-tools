@@ -328,6 +328,7 @@ mk8 dev kiwi --prompt "capital do Peru?"</code></pre>
                         <div class="control-cta">
                           <a class="btn btn-primary" href="/commands">Manual completo de comandos →</a>
                           <a class="btn" href="/manual">Manual de uso</a>
+                          <a class="btn" href="/interface">Dashboard &amp; Builder</a>
                           <span class="hint">Todos os comandos de <code>mk8</code>, <code>mk8 dev</code>, console, Telegram, demos e testes.</span>
                         </div>
                       </div>
@@ -470,6 +471,7 @@ mk8 dev kiwi --prompt "capital of Peru?"</code></pre>
                     <div class="control-cta">
                       <a class="btn btn-primary" href="/commands">Full Command Manual →</a>
                       <a class="btn" href="/manual">User Manual</a>
+                      <a class="btn" href="/interface">Dashboard &amp; Builder</a>
                       <span class="hint">Every <code>mk8</code>, <code>mk8 dev</code>, console, Telegram, demo, and test command.</span>
                     </div>
                   </div>
@@ -556,6 +558,231 @@ jbang mk8 onboard kiwi --check</code></pre>
                 lang == Lang.PT ? USER_MANUAL_MD_PT : USER_MANUAL_MD_EN,
                 "USER_MANUAL.md"
         );
+    }
+
+    public String renderInterface(SessionService.SessionUser user, Lang lang) {
+        String body = lang == Lang.PT ? interfacePt() : interfaceEn();
+        return layout(t(lang, "Dashboard & MK8Builder — mk8.tools", "Dashboard & MK8Builder — mk8.tools"), "/interface", user, lang, body);
+    }
+
+    private static String interfacePt() {
+        return """
+                <article>
+                  <div class="page-banner" style="justify-content: space-between;">
+                    <div style="display:flex; align-items:center; gap:1rem; flex: 1 1 22rem; min-width: 0;">
+                      <img class="page-mascot" src="/img/kiwi-docs.jpg" alt="Kiwi mascot" width="80" height="80" loading="lazy">
+                      <div style="flex: 1 1 16rem; min-width: 0;">
+                        <h1>Dashboard &amp; MK8Builder</h1>
+                        <p class="lead" style="margin:0;">
+                          Duas interfaces locais incluídas no ecossistema: o <strong>Dashboard</strong> web para acompanhar o Kiwi em execução e o <strong>MK8Builder</strong> desktop para inspecionar e configurar a aplicação.
+                        </p>
+                      </div>
+                    </div>
+                    <div class="actions-row" style="margin:0;">
+                      <a class="btn" href="#dashboard">Dashboard</a>
+                      <a class="btn" href="#builder">MK8Builder</a>
+                    </div>
+                  </div>
+
+                  <section id="dashboard" class="home-section" aria-labelledby="dashboard-heading">
+                    <div class="section-head">
+                      <span class="section-kicker">01 · Operação ao vivo</span>
+                      <h2 id="dashboard-heading">Dashboard do Kiwi</h2>
+                      <p class="lead">
+                        Interface web servida localmente pelo plugin <code>dashboard</code> em <code>http://127.0.0.1:8080</code>. Abra pelo console com <code>/dashboard open</code>.
+                      </p>
+                    </div>
+
+                    <div class="card" style="margin-block-end: 1.25rem;">
+                      <ul class="compact-list">
+                        <li><strong>Overview:</strong> indicadores (plugins, agentes ativos, missões, eventos, latência, erros), topologia de fluxo sobre o UDS Bus (clicar em um nó filtra os eventos), stream de eventos com busca, gráficos de throughput e latência, e quadro de Workflows DAG.</li>
+                        <li><strong>Traces:</strong> linha do tempo (waterfall) dos spans de cada execução, mostrando chamadas de capacidades, leitura de blackboard e uso de LLM.</li>
+                        <li><strong>Logs, Blackboard e Diagnostics:</strong> logs em tempo real, estado compartilhado do blackboard e tabelas de diagnóstico.</li>
+                        <li><strong>Acesso:</strong> em <code>127.0.0.1</code> valida <code>Host</code>/<code>Origin</code>; fora de loopback (ou com <code>MK8_DASHBOARD_AUTH=required</code>) exige token efêmero gerado a cada boot.</li>
+                      </ul>
+                    </div>
+
+                    <div class="shots-stack">
+                      <figure class="shot-figure">
+                        <a href="/img/dashboard-overview.png" target="_blank" rel="noopener noreferrer">
+                          <img src="/img/dashboard-overview.png" alt="Dashboard do Kiwi — aba Overview com topologia UDS Bus, Event Stream e gráficos de throughput e latência" width="1440" height="900" loading="lazy">
+                        </a>
+                        <figcaption><strong>Overview (topo):</strong> KPIs, topologia de fluxo sobre o UDS Bus com 37 plugins, Event Stream ao vivo e gráficos de throughput e latência.</figcaption>
+                      </figure>
+
+                      <figure class="shot-figure">
+                        <a href="/img/dashboard-workflows.png" target="_blank" rel="noopener noreferrer">
+                          <img src="/img/dashboard-workflows.png" alt="Dashboard do Kiwi — lista de agentes, plugins com contadores e Workflows DAG" width="1440" height="900" loading="lazy">
+                        </a>
+                        <figcaption><strong>Overview (agentes e workflows):</strong> agentes com modelos e contagem de chamadas, plugins ativos e quadro de Workflows DAG recentes.</figcaption>
+                      </figure>
+
+                      <figure class="shot-figure">
+                        <a href="/img/dashboard-traces.png" target="_blank" rel="noopener noreferrer">
+                          <img src="/img/dashboard-traces.png" alt="Dashboard do Kiwi — aba Traces com waterfall de spans" width="1440" height="900" loading="lazy">
+                        </a>
+                        <figcaption><strong>Traces:</strong> lista de traces e waterfall completo dos spans (<code>blackboard.read</code>, <code>capability.invoke</code>, <code>llm.usage</code>, ferramentas).</figcaption>
+                      </figure>
+                    </div>
+                  </section>
+
+                  <section id="builder" class="home-section" aria-labelledby="builder-heading">
+                    <div class="section-head">
+                      <span class="section-kicker">02 · Configuração e mapa</span>
+                      <h2 id="builder-heading">MK8Builder</h2>
+                      <p class="lead">
+                        Janela gráfica desktop em JavaFX aberta com <code>mk8 builder kiwi</code> (ou <code>jbang mk8 builder kiwi</code>). Funciona com a aplicação rodando ou parada.
+                      </p>
+                    </div>
+
+                    <div class="card" style="margin-block-end: 1.25rem;">
+                      <ul class="compact-list">
+                        <li><strong>Mapa:</strong> mostra todos os plugins agrupados por tipo (<code>Agents</code>, <code>System</code>, <code>Tools</code>) com status (<code>ready</code> ou <code>needs a key</code>); clicar em um plugin exibe suas dependências.</li>
+                        <li><strong>Agentes, System e Tools:</strong> edita modelo principal, modelos reserva, limite de tokens, prompts (com comparação contra o original do autor e botão para restaurar) e opções validadas com o README ao lado.</li>
+                        <li><strong>Instalar:</strong> busca, instala, atualiza e remove plugins direto do <code>mk8.tools</code> (com a aplicação parada), compilando e testando em cópia isolada antes de aplicar.</li>
+                        <li><strong>Chaves:</strong> mostra onde cada variável está definida (<code>.env</code>, Vault ou sistema), permite salvar/testar e nunca exibe o valor armazenado.</li>
+                      </ul>
+                    </div>
+
+                    <div class="shots-stack">
+                      <figure class="shot-figure">
+                        <a href="/img/builder-map.png" target="_blank" rel="noopener noreferrer">
+                          <img src="/img/builder-map.png" alt="MK8Builder — aba Map mostrando 40 plugins agrupados em Agents, System e Tools" width="1280" height="820" loading="lazy">
+                        </a>
+                        <figcaption><strong>Map:</strong> visão dos plugins instalados agrupados por categoria, versão e situação das chaves necessárias.</figcaption>
+                      </figure>
+
+                      <figure class="shot-figure">
+                        <a href="/img/builder-agents.png" target="_blank" rel="noopener noreferrer">
+                          <img src="/img/builder-agents.png" alt="MK8Builder — aba Agents com configuração de modelo, fallbacks, limite de tokens e prompt" width="1280" height="820" loading="lazy">
+                        </a>
+                        <figcaption><strong>Agents:</strong> edição de modelo, modelos reserva, limite de tokens, prompt e inspeção de capacidades e dependências do agente.</figcaption>
+                      </figure>
+
+                      <figure class="shot-figure">
+                        <a href="/img/builder-keys.png" target="_blank" rel="noopener noreferrer">
+                          <img src="/img/builder-keys.png" alt="MK8Builder — aba Keys listando variáveis, origem e plugins dependentes sem exibir valores" width="1280" height="820" loading="lazy">
+                        </a>
+                        <figcaption><strong>Keys:</strong> tabela de chaves e variáveis indicando onde cada uma está configurada e quais plugins a utilizam — sem nunca exibir o valor.</figcaption>
+                      </figure>
+                    </div>
+                  </section>
+
+                  <p class="hint">
+                    Clique em qualquer imagem para abrir em tamanho real. Veja também o <a href="/commands">Manual de Comandos</a> e o <a href="/manual">Manual de Uso</a>.
+                  </p>
+                </article>
+                """;
+    }
+
+    private static String interfaceEn() {
+        return """
+                <article>
+                  <div class="page-banner" style="justify-content: space-between;">
+                    <div style="display:flex; align-items:center; gap:1rem; flex: 1 1 22rem; min-width: 0;">
+                      <img class="page-mascot" src="/img/kiwi-docs.jpg" alt="Kiwi mascot" width="80" height="80" loading="lazy">
+                      <div style="flex: 1 1 16rem; min-width: 0;">
+                        <h1>Dashboard &amp; MK8Builder</h1>
+                        <p class="lead" style="margin:0;">
+                          Two local interfaces shipped with the ecosystem: the web <strong>Dashboard</strong> for live telemetry and the desktop <strong>MK8Builder</strong> to inspect and configure an application.
+                        </p>
+                      </div>
+                    </div>
+                    <div class="actions-row" style="margin:0;">
+                      <a class="btn" href="#dashboard">Dashboard</a>
+                      <a class="btn" href="#builder">MK8Builder</a>
+                    </div>
+                  </div>
+
+                  <section id="dashboard" class="home-section" aria-labelledby="dashboard-heading">
+                    <div class="section-head">
+                      <span class="section-kicker">01 · Live operation</span>
+                      <h2 id="dashboard-heading">Kiwi Dashboard</h2>
+                      <p class="lead">
+                        Local web interface served by the <code>dashboard</code> plugin at <code>http://127.0.0.1:8080</code>. Open it from the console with <code>/dashboard open</code>.
+                      </p>
+                    </div>
+
+                    <div class="card" style="margin-block-end: 1.25rem;">
+                      <ul class="compact-list">
+                        <li><strong>Overview:</strong> KPI bar (plugins, active agents, missions, events, latency, errors), interactive UDS Bus topology (clicking a node filters events), searchable event stream, throughput and latency charts, and a Workflows DAG board.</li>
+                        <li><strong>Traces:</strong> span waterfall timeline per request showing capability invocations, blackboard reads, and LLM usage.</li>
+                        <li><strong>Logs, Blackboard &amp; Diagnostics:</strong> live logs, shared blackboard state, and diagnostic summaries.</li>
+                        <li><strong>Access control:</strong> validates <code>Host</code>/<code>Origin</code> on loopback; binding beyond <code>127.0.0.1</code> (or setting <code>MK8_DASHBOARD_AUTH=required</code>) enforces an ephemeral per-boot token.</li>
+                      </ul>
+                    </div>
+
+                    <div class="shots-stack">
+                      <figure class="shot-figure">
+                        <a href="/img/dashboard-overview.png" target="_blank" rel="noopener noreferrer">
+                          <img src="/img/dashboard-overview.png" alt="Kiwi Dashboard — Overview tab with UDS Bus topology, Event Stream, and throughput/latency charts" width="1440" height="900" loading="lazy">
+                        </a>
+                        <figcaption><strong>Overview (top):</strong> KPIs, UDS Bus flow topology across 37 plugins, live Event Stream, and throughput/latency charts.</figcaption>
+                      </figure>
+
+                      <figure class="shot-figure">
+                        <a href="/img/dashboard-workflows.png" target="_blank" rel="noopener noreferrer">
+                          <img src="/img/dashboard-workflows.png" alt="Kiwi Dashboard — agents, plugin call counters, and Workflows DAG board" width="1440" height="900" loading="lazy">
+                        </a>
+                        <figcaption><strong>Overview (agents &amp; workflows):</strong> agent cards with models and call counts, plugin counters, and recent Workflows DAG cards.</figcaption>
+                      </figure>
+
+                      <figure class="shot-figure">
+                        <a href="/img/dashboard-traces.png" target="_blank" rel="noopener noreferrer">
+                          <img src="/img/dashboard-traces.png" alt="Kiwi Dashboard — Traces tab with span waterfall" width="1440" height="900" loading="lazy">
+                        </a>
+                        <figcaption><strong>Traces:</strong> trace list and span waterfall (<code>blackboard.read</code>, <code>capability.invoke</code>, <code>llm.usage</code>, and tool calls).</figcaption>
+                      </figure>
+                    </div>
+                  </section>
+
+                  <section id="builder" class="home-section" aria-labelledby="builder-heading">
+                    <div class="section-head">
+                      <span class="section-kicker">02 · Configuration &amp; map</span>
+                      <h2 id="builder-heading">MK8Builder</h2>
+                      <p class="lead">
+                        JavaFX desktop window launched with <code>mk8 builder kiwi</code> (or <code>jbang mk8 builder kiwi</code>). Works whether Kiwi is running or stopped.
+                      </p>
+                    </div>
+
+                    <div class="card" style="margin-block-end: 1.25rem;">
+                      <ul class="compact-list">
+                        <li><strong>Map:</strong> displays every plugin grouped by type (<code>Agents</code>, <code>System</code>, <code>Tools</code>) with readiness status (<code>ready</code> or <code>needs a key</code>); clicking a box shows its dependencies.</li>
+                        <li><strong>Agents, System &amp; Tools:</strong> edit primary model, fallback models, token limits, prompts (with diff against the author's original and restore), and validated options alongside the plugin README.</li>
+                        <li><strong>Install:</strong> search, install, update, and remove plugins directly from <code>mk8.tools</code> (when the app is stopped), compiling and testing in an isolated copy before applying.</li>
+                        <li><strong>Keys:</strong> shows where each variable lives (<code>.env</code>, Vault, or system env), allows saving and testing, and never displays stored values.</li>
+                      </ul>
+                    </div>
+
+                    <div class="shots-stack">
+                      <figure class="shot-figure">
+                        <a href="/img/builder-map.png" target="_blank" rel="noopener noreferrer">
+                          <img src="/img/builder-map.png" alt="MK8Builder — Map tab showing 40 plugins grouped into Agents, System, and Tools" width="1280" height="820" loading="lazy">
+                        </a>
+                        <figcaption><strong>Map:</strong> installed plugins grouped by category, version, and key readiness.</figcaption>
+                      </figure>
+
+                      <figure class="shot-figure">
+                        <a href="/img/builder-agents.png" target="_blank" rel="noopener noreferrer">
+                          <img src="/img/builder-agents.png" alt="MK8Builder — Agents tab showing model, fallback models, token limit, and prompt settings" width="1280" height="820" loading="lazy">
+                        </a>
+                        <figcaption><strong>Agents:</strong> model, fallback models, token limit, prompt selector, and capability/dependency details.</figcaption>
+                      </figure>
+
+                      <figure class="shot-figure">
+                        <a href="/img/builder-keys.png" target="_blank" rel="noopener noreferrer">
+                          <img src="/img/builder-keys.png" alt="MK8Builder — Keys tab listing variables, storage location, and dependent plugins without showing values" width="1280" height="820" loading="lazy">
+                        </a>
+                        <figcaption><strong>Keys:</strong> variables table showing storage location and dependent plugins without ever exposing secret values.</figcaption>
+                      </figure>
+                    </div>
+                  </section>
+
+                  <p class="hint">
+                    Click any screenshot to open full size. See also the <a href="/commands">Command Manual</a> and <a href="/manual">User Manual</a>.
+                  </p>
+                </article>
+                """;
     }
 
     private String renderDocPage(
@@ -1477,7 +1704,7 @@ Output: %s</code></pre>
                   <footer class="site-footer">
                     <div class="container footer-inner">
                       <span>%s</span>
-                      <span><a href="/manual">%s</a> · <a href="/commands">%s</a> · <a href="/docs">%s</a> · <a href="/terms">%s</a> · <a href="/privacy">%s</a> · <a href="/security">%s</a> · <a href="/api/health">API Health</a></span>
+                      <span><a href="/manual">%s</a> · <a href="/commands">%s</a> · <a href="/interface">%s</a> · <a href="/docs">%s</a> · <a href="/terms">%s</a> · <a href="/privacy">%s</a> · <a href="/security">%s</a> · <a href="/api/health">API Health</a></span>
                     </div>
                   </footer>
 
@@ -1505,6 +1732,7 @@ Output: %s</code></pre>
                         + " &middot; " + t(lang, "Updated ", "Atualizado em ") + timeTag(SITE_UPDATED_AT, lang, true),
                 t(lang, "Manual", "Manual"),
                 t(lang, "Commands", "Comandos"),
+                t(lang, "Dashboard &amp; Builder", "Dashboard &amp; Builder"),
                 t(lang, "Architecture", "Arquitetura"),
                 t(lang, "Terms", "Termos"),
                 t(lang, "Privacy", "Privacidade"),

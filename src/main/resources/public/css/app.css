@@ -1837,3 +1837,38 @@ tbody th {
 .commands-doc h1:first-child {
   display: none;
 }
+
+.shots-stack {
+  display: grid;
+  gap: 1.35rem;
+}
+
+.shot-figure {
+  margin: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: clip;
+  box-shadow: 0 12px 28px -16px rgb(0 0 0 / 0.35);
+}
+
+.shot-figure a {
+  display: block;
+}
+
+.shot-figure img {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+}
+
+.shot-figure figcaption {
+  padding: 0.75rem 1rem;
+  font-size: 0.9rem;
+  color: var(--muted);
+  border-block-start: 1px solid var(--border);
+}
+
+.shot-figure figcaption strong {
+  color: var(--text);
+}
