@@ -40,11 +40,6 @@ public class RateLimiter {
     }
 
     public static String clientIp(Context ctx) {
-        String forwarded = ctx.header("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            int comma = forwarded.indexOf(',');
-            return (comma >= 0 ? forwarded.substring(0, comma) : forwarded).trim();
-        }
-        return ctx.ip();
+        return ClientAddress.of(ctx.header("X-Forwarded-For"), ctx.header("CF-Connecting-IP"), ctx.ip());
     }
 }

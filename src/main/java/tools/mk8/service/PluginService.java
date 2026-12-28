@@ -97,6 +97,10 @@ public class PluginService {
         return repository.getInstallerStats();
     }
 
+    private static ConflictException alreadyExists(BundleValidator.ValidatedBundle bundle) {
+        return new ConflictException("Version '" + bundle.version() + "' already exists for plugin '" + bundle.id() + "'.");
+    }
+
     public PublishResult publish(long authorId, byte[] zipBytes, String repositoryUrl, String changelog) {
         return publish(authorId, zipBytes, repositoryUrl, changelog, null);
     }
@@ -117,34 +121,41 @@ public class PluginService {
         }
 
         if (repository.versionExists(bundle.id(), bundle.version())) {
-            throw new ConflictException("Version '" + bundle.version() + "' already exists for plugin '" + bundle.id() + "'.");
+            throw alreadyExists(bundle);
         }
 
         Listing listing = listing(repository, "plugin", bundle.id(), visibility,
                 repository.findPluginAuthorId(bundle.id()).isPresent() ? repository.getPluginVisibility(bundle.id()) : null, authorId);
 
         String normalizedRepo = sanitizeUrl(repositoryUrl);
-        String storageKey = "plugins/" + bundle.id() + "/" + bundle.version() + "/" + bundle.id() + "-" + bundle.version() + ".zip";
+        // The content's hash in the key: two uploads of one version at once never overwrite each other's file.
+        String storageKey = "plugins/" + bundle.id() + "/" + bundle.version() + "/" + bundle.id() + "-" + bundle.version()
+                + "-" + bundle.sha256() + ".zip";
 
         storage.put(storageKey, zipBytes);
-        repository.publishPluginVersion(
-                authorId,
-                bundle.id(),
-                bundle.type(),
-                bundle.version(),
-                bundle.description(),
-                normalizedRepo,
-                bundle.tags(),
-                bundle.capabilities(),
-                bundle.sha256(),
-                bundle.sizeBytes(),
-                storageKey,
-                bundle.manifest(),
-                bundle.files(),
-                changelog != null && !changelog.isBlank() ? changelog.trim() : null,
-                listing.visibility(),
-                listing.orgId()
-        );
+        try {
+            repository.publishPluginVersion(
+                    authorId,
+                    bundle.id(),
+                    bundle.type(),
+                    bundle.version(),
+                    bundle.description(),
+                    normalizedRepo,
+                    bundle.tags(),
+                    bundle.capabilities(),
+                    bundle.sha256(),
+                    bundle.sizeBytes(),
+                    storageKey,
+                    bundle.manifest(),
+                    bundle.files(),
+                    changelog != null && !changelog.isBlank() ? changelog.trim() : null,
+                    listing.visibility(),
+                    listing.orgId()
+            );
+        } catch (IllegalStateException e) {                       // another upload of this version was recorded meanwhile
+            if (repository.versionExists(bundle.id(), bundle.version())) throw alreadyExists(bundle);
+            throw e;
+        }
 
         return new PublishResult(bundle.id(), bundle.version(), bundle.sha256(), "/plugins/" + bundle.id());
     }

@@ -366,6 +366,32 @@ class ApiIntegrationTest {
         assertTrue(limiter.allow("test", "5.6.7.8", 2, 60_000L));
     }
 
+    /** Behind Cloudflare each visitor has a limit of its own; coming straight, nobody chooses the address counted. */
+    @Test
+    void theLimitCountsTheVisitorNotCloudflareNorAForgedAddress() {
+        Javalin app = App.createJavalin(testConfig(), mapper, new InMemoryRegistryRepository(), new LocalStorageService(tempDir));
+        JavalinTest.test(app, (server, client) -> {
+            assertEquals(60, accepted(client, 61, i -> "172.68.1.1", i -> "203.0.113.7"));     // through Cloudflare
+            assertEquals(1, accepted(client, 1, i -> "172.68.1.1", i -> "203.0.113.8"));       // another visitor, same Cloudflare address
+            assertEquals(0, accepted(client, 1, i -> "162.158.9.9", i -> "203.0.113.7"));      // the first one, by another Cloudflare address
+            assertEquals(60, accepted(client, 61, i -> "198.51.100.5", i -> "203.0.114." + i)); // not Cloudflare: its header is ignored
+            assertEquals(60, accepted(client, 61, i -> "2606:4700::1", i -> "2001:db8:1:2::" + Integer.toHexString(i + 1))); // one IPv6 network, one visitor
+        });
+    }
+
+    private static int accepted(io.javalin.testtools.HttpClient client, int times,
+                                java.util.function.IntFunction<String> edge, java.util.function.IntFunction<String> visitor) {
+        int ok = 0;
+        for (int i = 0; i < times; i++) {
+            int n = i;
+            try (var res = client.request("/api/plugins/none/download",
+                    req -> req.header("X-Forwarded-For", edge.apply(n)).header("CF-Connecting-IP", visitor.apply(n)))) {
+                if (res.code() != 429) ok++;
+            }
+        }
+        return ok;
+    }
+
     @Test
     void publishingTokensPublishWithoutASessionAndCanBeRevoked() throws Exception {
         InMemoryRegistryRepository repo = new InMemoryRegistryRepository();

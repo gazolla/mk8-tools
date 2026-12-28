@@ -18,6 +18,12 @@ Todo plugin e receita tem uma visibilidade: `PUBLIC` (todos), `ENTERPRISE` (qual
 - **Publicação:** `POST /api/plugins` e `POST /api/recipes` aceitam `visibility=PUBLIC|PRIVATE_ORG`, como parâmetro da URL ou campo do formulário. Com `PRIVATE_ORG`, o item já nasce oculto: vai para a organização do autor ou, se ele não estiver em nenhuma, fica retido até o administrador liberar. Uma versão nova mantém a visibilidade que o item já tem.
 - **Só o administrador** oferece um item a todos os clientes (`ENTERPRISE`) ou muda a visibilidade de um já publicado: `PUT /api/admin/enterprise/{plugins|recipes}/{nome}/visibility`.
 
+## Publicação e limites
+
+- **Uma versão, um arquivo:** o pacote é guardado com o SHA-256 no nome. De dois envios simultâneos da mesma versão, só um é publicado; o outro recebe `409`.
+- **Limite de pedidos:** é contado por visitante (`service/ClientAddress.java`). Pela Cloudflare, vale o `CF-Connecting-IP`; em acesso direto, o endereço que a Railway informa no `X-Forwarded-For`. No IPv6, conta-se a rede `/64`. As faixas da Cloudflare estão em `src/main/resources/cloudflare-ips.txt`.
+- **Fora da Railway**, o servidor precisa ficar atrás de um proxy que substitua o `X-Forwarded-For`; sem isso, o visitante escolhe o endereço contado.
+
 ## Testes
 
 `mvn test`. As regras de visibilidade rodam também num PostgreSQL de verdade quando `MK8_TEST_DATABASE_URL` aponta para um (URL `jdbc:` com usuário e senha nos parâmetros); cada teste usa um schema próprio e o apaga no fim. O CI faz isso a cada push e pull request, num banco descartável; o deploy só acontece na `main`, depois dos testes.

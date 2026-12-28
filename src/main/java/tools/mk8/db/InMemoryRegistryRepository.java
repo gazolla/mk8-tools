@@ -205,6 +205,7 @@ public class InMemoryRegistryRepository implements RegistryRepository {
             String visibility,
             Long orgId
     ) {
+        if (versionExists(id, version)) throw new IllegalStateException("Failed to publish plugin version");   // as Postgres does
         StoredPlugin p = plugins.computeIfAbsent(id, k -> {
             StoredPlugin first = new StoredPlugin(id, authorId);
             first.visibility = visibility;
