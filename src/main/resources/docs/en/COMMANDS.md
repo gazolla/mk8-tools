@@ -225,6 +225,28 @@ In PowerShell, keep the JSON in single quotes.
 `Tab` completes commands, capabilities, `@agent` and workspace files. `Ctrl+R` searches the history.
 `Ctrl+C` twice ends.
 
+### Across all channels (Console, Telegram and Discord)
+
+The commands below are declared in each channel's `plugin.json` (`config.commands`) and run over the bus with no LLM. Administrative commands require `guarded` access (owner/admin only, never in groups). If a plugin is not installed in a custom recipe, the command reports it gracefully.
+
+| Command | Portuguese alias | What it does |
+|---|---|---|
+| `/builder` | — | opens MK8Builder in a detached window (survives `/restart`; requires a local display) |
+| `/restart [force]` | `/reiniciar` | clean restart via Boot (reloads `.env` and `Overrides`; checks active workflows without `force`) |
+| `/stop [force]` | `/parar` | stops this Kiwi instance cleanly via Boot |
+| `/health` | `/saude` | health diagnostics (`launcher/Health.java`) |
+| `/report [YYYY-MM-DD]` | `/relatorio` | team indicators report (`launcher/TeamReport.java`) |
+| `/version` | `/versao` | MK8 platform version, recipe and app name |
+| `/status` | — | live summary of plugins, workflows and dashboard link |
+| `/budget` | `/orcamento` | budget and current spend |
+| `/approvals` | `/aprovacoes` | lists pending approvals |
+| `/incidents [open\|#N]` | `/incidentes` | Triage incidents |
+| `/logs <plugin> [lines]` | — | masked tail of a plugin's log |
+| `/dashboard` | — | shows the web dashboard URL (`open` launches the browser in Console) |
+| `/updates` | `/plugins`, `/atualizacoes` | checks plugin updates on mk8.tools |
+| `/routines` | `/rotinas` | lists scheduled routines |
+| `/workflows` | — | shows active DAG workflows |
+
 ### On Telegram and the other channels
 
 | Command | What it does |
